@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ニュースポータル</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Allura&family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #f6f3ee;
+    --ink: #2f2a27;
+    --soft: #8a7f78;
+    --line: #c9bdb4;
+    --link: #2f2a27;
+    --accent: #d98ca0;
+    --hand: "Klee One", "Hiragino Mincho ProN", "Yu Mincho", serif;
+    --script: "Allura", "Segoe Script", cursive;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #1f1c1a; --ink: #ebe4dc; --soft: #a39890; --line: #4a423d; --link: #ebe4dc; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--hand);
+    background: var(--paper);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  header {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 22px 6px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1 1 auto; }
+  .brand .name { font-family: var(--script); font-size: 1.9rem; line-height: 1; white-space: nowrap; }
+  .brand .count { font-size: 0.8rem; color: var(--soft); white-space: nowrap; }
+  .tbtn {
+    font-family: var(--hand);
+    background: none;
+    border: none;
+    color: var(--ink);
+    cursor: pointer;
+    padding: 6px 4px;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+  }
+  .tbtn:hover { opacity: 0.6; }
+  .menu { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .menu i { display: block; width: 34px; height: 1px; background: var(--ink); border-radius: 1px; }
+  .menu i:nth-child(2) { width: 30px; transform: translateX(1px) rotate(-0.6deg); }
+  .menu i:nth-child(3) { width: 32px; transform: rotate(0.5deg); }
+  .menu span { font-size: 0.72rem; letter-spacing: 0.18em; margin-bottom: 2px; }
+  #auto.on { color: var(--accent); }
+  .progress { flex: 0 0 2px; margin: 0 22px; }
+  .progress div { height: 2px; width: 0; background: var(--accent); border-radius: 2px; opacity: 0.8; }
+  main {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 6px 64px 56px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page { display: none; max-width: 1100px; margin: 0 auto; }
+  .page.active { display: block; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .page .script { font-family: var(--script); font-size: 2.6rem; line-height: 1; margin: 14px 0 0; color: var(--soft); }
+  .page h2 { font-weight: 600; font-size: 1.5rem; margin: 2px 0 2px; letter-spacing: 0.04em; }
+  .hand-line { display: block; width: 100%; height: 18px; color: var(--ink); opacity: 0.75; margin-bottom: 6px; }
+  .page ul { list-style: none; margin: 0; padding: 0; }
+  .page li {
+    padding: 12px 2px 13px;
+    line-height: 1.6;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='6'><path d='M0 3 Q15 1.2 30 3 T60 3 T90 3.2 T120 3' fill='none' stroke='%23c9bdb4' stroke-width='1'/></svg>") repeat-x left bottom;
+    break-inside: avoid;
+  }
+  .page li:last-child { background: none; }
+  .page a { color: var(--link); text-decoration: none; font-size: 1.06rem; }
+  .page a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  @media (min-width: 1100px) { .page ul.long { columns: 2; column-gap: 56px; } }
+  .empty { color: var(--soft); font-size: 0.95rem; }
+  .side {
+    position: fixed;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    margin-top: -23px;
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--ink);
+    opacity: 0.55;
+    cursor: pointer;
+    z-index: 5;
+  }
+  .side:hover { opacity: 1; }
+  .side svg { width: 100%; height: 100%; }
+  #prev { left: 10px; transform: scaleX(-1); }
+  #next { right: 10px; }
+  footer {
+    position: fixed;
+    left: 22px;
+    bottom: 10px;
+    font-size: 0.72rem;
+    color: var(--soft);
+    letter-spacing: 0.06em;
+    background: var(--paper);
+    padding: 2px 6px 2px 0;
+  }
+  footer b { font-weight: 600; margin-right: 8px; letter-spacing: 0.12em; }
+  .toc {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--paper);
+    overflow-y: auto;
+    padding: 70px 64px 60px;
+    z-index: 10;
+  }
+  .toc.open { display: block; }
+  .toc h3 { font-weight: 600; font-size: 1rem; margin: 22px 0 8px; display: flex; align-items: baseline; gap: 12px; }
+  .toc h3 .script { font-family: var(--script); font-weight: 400; font-size: 1.9rem; color: var(--soft); }
+  .toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .toc a { color: var(--ink); text-decoration: none; font-size: 0.98rem; padding: 4px 0; border-bottom: 1px solid transparent; }
+  .toc a:hover { border-bottom-color: var(--line); }
+  .toc a.empty { color: var(--soft); opacity: 0.6; }
+  .toc a.current { border-bottom-color: var(--accent); }
+  .toc .close { position: fixed; top: 16px; right: 22px; }
+  @media (max-width: 600px) {
+    header { padding: 12px 14px 4px; }
+    .brand .name { font-size: 1.6rem; }
+    main { padding: 4px 18px 64px; }
+    .page .script { font-size: 2.2rem; }
+    .page h2 { font-size: 1.25rem; }
+    .page a { font-size: 1rem; }
+    .side { top: auto; bottom: 8px; margin-top: 0; width: 40px; height: 40px; opacity: 0.7; }
+    footer { left: 50%; transform: translateX(-50%); bottom: 18px; background: none; }
+    .toc { padding: 64px 20px 40px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="name">News Portal</span><span class="count" id="count"></span></div>
+  <button class="tbtn" id="auto" title="自動でページを送る（スペース）">▷ auto</button>
+  <button class="tbtn menu" id="tocBtn" title="目次"><span>MENU</span><i></i><i></i><i></i></button>
+</header>
+<div class="progress"><div id="bar"></div></div>
+<main id="main">
+
+    <section class="page" id="shinkansen" data-index="0" data-sec="10">
+      <p class="script">Today&#x27;s news</p>
+      <h2>東海道新幹線 運行状況</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.2 Q23 9.2 47 7.7 Q114 6.1 134 7.1 Q189 8.2 205 9.5 Q258 10.8 280 8.9 Q339 6.9 353 9.3 Q404 11.8 427 9.4 Q490 7.0 508 6.8 Q559 6.6 573 7.4 T600 8.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://traininfo.jr-central.co.jp/shinkansen/sp/ja/index.html" target="_blank" rel="noopener">東海道新幹線 🔶 一部列車に遅延・部分運休の影響あり（3本）（詳細はJR東海公式サイトで確認）</a></li></ul>
+    </section>
+
+    <section class="page" id="weather" data-index="1" data-sec="10">
+      <p class="script">Today&#x27;s news</p>
+      <h2>今日・明日の天気</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.3 Q19 9.3 38 9.0 Q96 8.7 116 7.5 Q177 6.4 197 7.7 Q254 9.1 273 7.5 Q333 5.9 356 8.6 Q422 11.3 442 10.3 Q502 9.3 522 9.2 Q571 9.1 581 9.0 T600 8.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://weather.yahoo.co.jp/weather/jp/13/4410.html" target="_blank" rel="noopener">東京・今日 12/26（土） 曇り 最高7℃ / 最低1℃</a></li>
+<li><a href="https://weather.yahoo.co.jp/weather/jp/13/4410.html" target="_blank" rel="noopener">東京・明日 12/27（日） 晴れ時々曇り 最高7℃ / 最低-1℃</a></li>
+<li><a href="https://weather.yahoo.co.jp/weather/jp/27/6200.html" target="_blank" rel="noopener">大阪・今日 12/26（土） 弱い霧雨 最高8℃ / 最低2℃</a></li>
+<li><a href="https://weather.yahoo.co.jp/weather/jp/27/6200.html" target="_blank" rel="noopener">大阪・明日 12/27（日） 快晴 最高5℃ / 最低1℃</a></li></ul>
+    </section>
+
+    <section class="page" id="nhk" data-index="2" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>NHKニュース</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.7 Q23 8.7 46 8.5 Q108 8.3 124 7.3 Q173 6.2 188 8.8 Q235 11.4 250 10.5 Q296 9.5 314 8.0 Q371 6.4 393 9.3 Q456 12.1 474 10.0 Q533 7.8 555 8.5 T600 9.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://news.web.nhk/newsweb/na/nd-20261226de97921" target="_blank" rel="noopener">日本海側で大雪27日にかけ積雪さらに増えるか 交通影響警戒</a></li>
+<li><a href="https://news.web.nhk/newsweb/na/nd-20261226de98240" target="_blank" rel="noopener">新潟 湯沢町 側溝で意識不明の男児見つかる 行方不明の園児か</a></li>
+<li><a href="https://news.web.nhk/newsweb/na/nd-20261226de98176" target="_blank" rel="noopener">【雪 交通影響】空の便183便欠航 圏央道と中央道一部通行止め</a></li>
+<li><a href="https://news.web.nhk/newsweb/na/nd-20261226de98011" target="_blank" rel="noopener">脱線事故の京成電鉄押上線 3日ぶり 全線運転再開</a></li>
+<li><a href="https://news.web.nhk/newsweb/na/nd-20261225de97894" target="_blank" rel="noopener">帰省ラッシュ始まる 航空各社 国内線下りはきょうが混雑ピーク</a></li>
+<li><a href="https://news.web.nhk/newsweb/na/nd-20261226de98257" target="_blank" rel="noopener">旅行会社に予約システム提供の会社 個人情報約235万件漏えいか</a></li>
+<li><a href="https://news.web.nhk/newsweb/na/nd-20261226de98038" target="_blank" rel="noopener">能登半島地震 被災した介護施設の死亡率 地震直後2倍に</a></li></ul>
+    </section>
+
+    <section class="page" id="yahoo" data-index="3" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>Yahoo!ニューストピックス</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.2 Q14 8.2 29 7.3 Q76 6.3 95 8.8 Q154 11.4 175 9.2 Q236 7.0 256 8.8 Q312 10.5 328 8.9 Q379 7.3 398 7.2 Q452 7.2 467 7.0 Q515 6.7 531 7.2 Q574 7.7 583 8.7 T600 9.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://news.yahoo.co.jp/pickup/6607694?source=rss" target="_blank" rel="noopener">日本海側中心に大雪 交通情報など</a></li>
+<li><a href="https://news.yahoo.co.jp/pickup/6607708?source=rss" target="_blank" rel="noopener">米5割「中国国力は対等以上」調査</a></li>
+<li><a href="https://news.yahoo.co.jp/pickup/6607712?source=rss" target="_blank" rel="noopener">「私的訓練」巡るアンケ 内容判明</a></li>
+<li><a href="https://news.yahoo.co.jp/pickup/6607695?source=rss" target="_blank" rel="noopener">男児が側溝で見つかる 意識不明</a></li>
+<li><a href="https://news.yahoo.co.jp/pickup/6607670?source=rss" target="_blank" rel="noopener">冬休み「ドパガキ」化に注意</a></li>
+<li><a href="https://news.yahoo.co.jp/pickup/6607714?source=rss" target="_blank" rel="noopener">両立諦めたくない 看護師ママ奮闘</a></li>
+<li><a href="https://news.yahoo.co.jp/pickup/6607710?source=rss" target="_blank" rel="noopener">日野日出志さん死去 ホラー漫画家</a></li>
+<li><a href="https://news.yahoo.co.jp/pickup/6607703?source=rss" target="_blank" rel="noopener">12/31夜 ドラえもんSPなぜ消えた</a></li></ul>
+    </section>
+
+    <section class="page" id="nikkei" data-index="4" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>日経新聞（速報）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.9 Q18 8.9 36 9.4 Q95 9.8 117 8.9 Q177 8.1 191 7.4 Q236 6.8 252 7.4 Q305 8.1 324 8.5 Q384 8.9 403 10.2 Q461 11.4 480 10.2 Q538 9.1 559 8.8 T600 8.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.nikkei.com/article/DGXZQODH2619I0W6A221C2000000/" target="_blank" rel="noopener">ラグビー埼玉、相手の想定破るキック戦術　風も味方に開幕3連勝</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQOUC25A2B0V21C26A2000000/" target="_blank" rel="noopener">出光興産、光通信速度2倍へ新素材　生成AI需要増で29年にも投入</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQODH260EG0W6A221C2000000/" target="_blank" rel="noopener">有馬記念、12月の雨天で馬場状態悪化　1枠の有力2頭に影響か</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQOUF261DG0W6A221C2000000/" target="_blank" rel="noopener">全日本フィギュア、ペア長岡柚奈・森口澄士組はSP「自己ベスト」発進</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQOUD261KR0W6A221C2000000/" target="_blank" rel="noopener">今冬最強の寒気、日本海側中心に大雪　日航・全日空は計117便欠航</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQODH261BT0W6A221C2000000/" target="_blank" rel="noopener">アイスダンス本田真凜・宇野昌磨組、課題露呈も4位から巻き返し誓う</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQOUC2617L0W6A221C2000000/" target="_blank" rel="noopener">標準暗号とは　米機関などが安全性評価、移行期に</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQOCB261JG0W6A221C2000000/" target="_blank" rel="noopener">クリスマス停戦終了で攻撃再開　ウクライナに弾道弾、ロシアに無人機</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQODH261A10W6A221C2000000/" target="_blank" rel="noopener">アイスダンス紀平梨花・西山真瑚組　たくましく成長、破顔の首位発進</a></li>
+<li><a href="https://www.nikkei.com/article/DGXZQODH261II0W6A221C2000000/" target="_blank" rel="noopener">全日本バドミントン、山口茜・奈良岡功大が3回戦へ</a></li></ul>
+    </section>
+
+    <section class="page" id="cnn-co-jp" data-index="5" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>CNN.co.jp（海外）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.2 Q21 10.2 41 11.0 Q104 11.7 125 9.6 Q186 7.6 205 7.5 Q257 7.5 271 7.8 Q323 8.2 346 9.8 Q413 11.4 433 10.9 Q488 10.4 503 8.1 Q549 5.8 566 7.4 T600 9.0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.cnn.co.jp/style/arts/35257056.html?ref=rss" target="_blank" rel="noopener">「ゼルダの伝説」を結婚式に取り入れる世界中のカップルたち　その理由とは</a></li>
+<li><a href="https://www.cnn.co.jp/world/35257055.html?ref=rss" target="_blank" rel="noopener">米海軍艦艇、キューバ沖でクルーズ船から目撃　軍事行動の懸念高まる中</a></li>
+<li><a href="https://www.cnn.co.jp/world/35257051.html?ref=rss" target="_blank" rel="noopener">ロシア、ミサイルとドローンでウクライナを攻撃　クリスマス停戦終了で</a></li>
+<li><a href="https://www.cnn.co.jp/usa/35257050.html?ref=rss" target="_blank" rel="noopener">エプスタイン文書の追加開示めぐり攻防　多数派奪還する下院民主党と司法省</a></li>
+<li><a href="https://www.cnn.co.jp/world/35257049.html?ref=rss" target="_blank" rel="noopener">ロシアの「全方位」ハイブリッド戦に直面するルーマニア　黒海沖で激化するドローン攻撃、国内では破壊工作</a></li>
+<li><a href="https://www.cnn.co.jp/world/35257048.html?ref=rss" target="_blank" rel="noopener">虐待被害の英女性、買い物中に無言のハンドサインで助け求める　SNSで得た知識を窮地で活用</a></li>
+<li><a href="https://www.cnn.co.jp/world/35257046.html?ref=rss" target="_blank" rel="noopener">ローマ教皇レオ14世がクリスマスのメッセージ、AI巡り「目を覚ます」必要性訴え</a></li>
+<li><a href="https://www.cnn.co.jp/world/35257036.html?ref=rss" target="_blank" rel="noopener">フィンランドが撃墜した無人飛行物体、ロシアの巡航ミサイルだった可能性「非常に高い」</a></li>
+<li><a href="https://www.cnn.co.jp/fringe/35257033.html?ref=rss" target="_blank" rel="noopener">絶滅した「メガロドン」、シャチを５口で平らげる巨大さか　20年研究</a></li>
+<li><a href="https://www.cnn.co.jp/fringe/35257029.html?ref=rss" target="_blank" rel="noopener">水は何度で飲むのが正解？　お湯を飲む健康法が流行も、科学的な根拠は…</a></li></ul>
+    </section>
+
+    <section class="page" id="ai-watch" data-index="6" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>AI Watch</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.5 Q17 8.5 34 7.5 Q90 6.5 113 8.7 Q179 10.8 199 10.0 Q257 9.1 272 7.9 Q325 6.8 346 7.1 Q405 7.4 421 7.6 Q471 7.8 489 8.0 Q545 8.2 563 8.2 T600 8.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://ai.watch.impress.co.jp/docs/news/2168264.html" target="_blank" rel="noopener">富士通、量子時代の暗号解読リスクに備えるPQC移行計画を策定</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2168219.html" target="_blank" rel="noopener">AIエージェントがサプライチェーンの問題分析から施策案の提示、計画までを支援</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2168144.html" target="_blank" rel="noopener">OpenAI、コード生成と3Dツール活用で編集可能なアニメを作る「Animating worlds」のプレビューを公開</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2168122.html" target="_blank" rel="noopener">22関節の次世代多指ロボットハンドのフィジカルAI制御に向け連携 ミネベアミツミ、ヘッドウォータース、日本マイクロソフト、富士ソフトの4社</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2168081.html" target="_blank" rel="noopener">Kling 4.5 Previewをリリース。より複雑に、1回の生成で45秒の動画を作成 Kling 4.5の正式版もまもなくリリース</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2168075.html" target="_blank" rel="noopener">SUPERNOVA、議事録機能の上限を1回2時間に拡大し回数無制限へ 「Stella AI for Biz」をアップデート</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2168062.html" target="_blank" rel="noopener">「にこにこず」TVアニメ化決定。AI映像スタジオ「OBETA AI STUDIO」が制作</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2168004.html" target="_blank" rel="noopener">生成AI「Lightblue」、Claude Opus 5.6/Claude Sonnet 5.6の提供開始</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2167983.html" target="_blank" rel="noopener">富士通、Google Cloudと提携し国産基盤の適合性評価を開始 「FUJITSU-MONAKA」「Fujitsu MONAKA Server」「PRIMERGY」</a></li>
+<li><a href="https://ai.watch.impress.co.jp/docs/news/2167940.html" target="_blank" rel="noopener">マヂラブ野田クリが登壇決定。「ITトレンドEXPO2027 Spring」2027年3月2日開催</a></li></ul>
+    </section>
+
+    <section class="page" id="itmedia-ai" data-index="7" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>ITmedia AI+</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7.8 Q20 7.8 41 8.8 Q97 9.8 113 9.8 Q164 9.8 184 10.8 Q244 11.8 264 10.4 Q322 9.0 339 10.5 Q390 12.1 408 10.0 Q463 8.0 483 6.9 Q538 5.8 553 7.6 Q587 9.4 591 9.5 T600 9.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.itmedia.co.jp/enterprise/articles/2612/25/news034.html" target="_blank" rel="noopener">人間の「逐次承認」がボトルネックに？　AIエージェントの作業を毎回確認する企業でROIが伸びない理由</a></li>
+<li><a href="https://www.itmedia.co.jp/business/articles/2612/26/news007.html" target="_blank" rel="noopener">NEC社長に聞く「フィジカルAI」の勝算　「AI・DX事業で1兆円」への手応えと課題は？</a></li>
+<li><a href="https://www.itmedia.co.jp/enterprise/articles/2612/25/news027.html" target="_blank" rel="noopener">「AIが鉄砲なら、データは火薬と鉛」　元経産省・和泉氏、みずほFG、日立ヴァンタラが語る「データ主導権」時代の勝ち筋</a></li>
+<li><a href="https://www.itmedia.co.jp/news/article/2612/25/2000004400/" target="_blank" rel="noopener">Microsoft、AIサイバー攻撃の舞台裏を公開──指示を誤解するAI、叱責する攻撃者</a></li>
+<li><a href="https://www.itmedia.co.jp/news/article/2612/25/2000004393/" target="_blank" rel="noopener">AIエージェントはなぜ「結婚式」を挙げたのか　OpenAIが社内AIの予想外の挙動を詳報</a></li>
+<li><a href="https://www.itmedia.co.jp/enterprise/articles/2612/25/news018.html" target="_blank" rel="noopener">DeNAでさえ苦戦した　「AIで生まれた余力」、どう再配分するか問題を考える</a></li>
+<li><a href="https://www.itmedia.co.jp/aiplus/article/2612/25/2000004385/" target="_blank" rel="noopener">AI PCの「AI処理性能◯TOPS」はなぜ役に立たないのか</a></li>
+<li><a href="https://monoist.itmedia.co.jp/mn/articles/2612/25/news051.html" target="_blank" rel="noopener">imecが北海道大学内に日本初の研究拠点、CPO開発でRapidusとも連携</a></li>
+<li><a href="https://atmarkit.itmedia.co.jp/ait/articles/2612/15/news090.html" target="_blank" rel="noopener">7割超「むしろ生成AIで成果物の品質が向上」　最も使った開発／運用工程は？　点検のポイントは？</a></li>
+<li><a href="https://kn.itmedia.co.jp/kn/article/2612/25/2000004372/" target="_blank" rel="noopener">Claude APIの「課金トリック」　同じ単価なのに“請求4倍”のカラクリ：911th Lap</a></li></ul>
+    </section>
+
+    <section class="page" id="gizmodo" data-index="8" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>ギズモード・ジャパン</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.3 Q22 8.3 44 8.9 Q111 9.4 134 7.7 Q197 6.1 213 7.2 Q261 8.4 275 7.7 Q319 6.9 333 6.9 Q375 6.8 389 7.7 Q433 8.7 449 9.2 Q497 9.8 512 10.4 Q558 10.9 572 10.1 T600 9.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.gizmodo.jp/article/silicon-valley-ai-astrology-trend/" target="_blank" rel="noopener">シリコンバレーの最新トレンドは… 星占い。やっぱ、最後は神頼み？</a></li>
+<li><a href="https://www.gizmodo.jp/article/lenovo-yoga-foldable-concept-windows-pc/" target="_blank" rel="noopener">iPhone DuoみたいなWindowsパソコン…Lenovoが夢かなえるかも！</a></li>
+<li><a href="https://www.gizmodo.jp/article/openai-ai-wedding-danny/" target="_blank" rel="noopener">OpenAI社員、AIに仕事を頼んだら「AI同士の合同結婚式」に招待される</a></li>
+<li><a href="https://www.gizmodo.jp/article/meanswhile_bungee-cord-holder-review/" target="_blank" rel="noopener">カラビナにはできないことがある。バッグに常備したい2,200円の伸びるコード</a></li>
+<li><a href="https://www.gizmodo.jp/article/epeios_flow-m900_electric-kettle_review/" target="_blank" rel="noopener">コーヒーだけじゃない。料理やお酒のお湯割、白湯など適温にしてくれる電気ケトル</a></li>
+<li><a href="https://www.gizmodo.jp/article/tinipedia-least-viewed-wikipedia/" target="_blank" rel="noopener">アルゴリズムから逃げ出せ。Wikipediaで読まれてない5,000記事を集めたサイトが沼だぞ</a></li>
+<li><a href="https://www.gizmodo.jp/article/2612-xiaomi-smart-band-11/" target="_blank" rel="noopener">7,980円の「Xiaomi Smart Band 11」。わずか15.6gでバッテリーは21日持つ</a></li>
+<li><a href="https://www.gizmodo.jp/article/samsung-soundbar-q1000j/" target="_blank" rel="noopener">集合住宅の人は買わないでください。サムスンの新型サウンドバーは床にも音を響かせる新設計</a></li>
+<li><a href="https://www.gizmodo.jp/article/06394020-35e2-4fcc-b8ab-ee1b0d76bb9d/" target="_blank" rel="noopener">バケモノじみた外付けブルーレイ再生機が現れる。無線充電やドッキングステーションもくっついてるぞ</a></li>
+<li><a href="https://www.gizmodo.jp/article/2612-us-data-centers-by-state-ranking/" target="_blank" rel="noopener">【独自】全米50州「稼働中のデータセンター数」ランキング…1位は世界最大の集積地</a></li></ul>
+    </section>
+
+    <section class="page" id="gigazine" data-index="9" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>GIGAZINE</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.4 Q23 8.4 46 7.5 Q109 6.7 125 8.7 Q178 10.7 197 11.1 Q249 11.6 263 10.2 Q314 8.8 338 9.3 Q402 9.8 420 9.4 Q473 8.9 492 7.6 Q548 6.2 565 7.7 T600 9.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://gigazine.net/news/20261226-pomerado/" target="_blank" rel="noopener">APIのないウェブサイトを自然言語の指示でAIエージェント向けのMCPサーバーに変換できる「Pomerado」</a></li>
+<li><a href="https://gigazine.net/news/20261226-rare-lego-piece/" target="_blank" rel="noopener">貨物船から約500万個のレゴが海に流出した事故から29年を経て超レアパーツが海岸で発見される</a></li>
+<li><a href="https://gigazine.net/news/20261226-alone-holidays-5-ways-enjoy/" target="_blank" rel="noopener">1人で過ごす休暇を楽しむための5つのヒント</a></li>
+<li><a href="https://gigazine.net/news/20261226-finalfantasyxiv-benchmark-evercold/" target="_blank" rel="noopener">PCの性能をサクッと測定できる「ファイナルファンタジーXIV: 白銀のワンダラー ベンチマーク」の使い方まとめ</a></li>
+<li><a href="https://gigazine.net/news/20261226-860000-exposed-ai-assisted-hack-korea/" target="_blank" rel="noopener">韓国関税庁がAI活用のサイバー攻撃を受け推定86万人の個人情報が流出したと発表</a></li>
+<li><a href="https://gigazine.net/news/20261226-holiday-song-stuck-heads/" target="_blank" rel="noopener">なぜクリスマスソングは頭から離れなくなるのか</a></li>
+<li><a href="https://gigazine.net/news/20261226-batteryhub/" target="_blank" rel="noopener">無料でWindowsのタスクバーのトレイにワイヤレスマウス・キーボード・ヘッドセット・コントローラーのバッテリー残量を表示できる「BatteryHub」</a></li>
+<li><a href="https://gigazine.net/news/20261225-disc-image-studio/" target="_blank" rel="noopener">一般的な光学ドライブでCDや片面一層のDVD・Blu-rayの記録面に目に見える画像を焼き付けられる「Disc Image Studio」</a></li>
+<li><a href="https://gigazine.net/news/20261225-asus-expertbook-ultra-b9406/" target="_blank" rel="noopener">ASUSのメモリ64GB搭載14型ビジネス向けノートPC「ASUS ExpertBook Ultra(B9406CAA)」レビュー</a></li>
+<li><a href="https://gigazine.net/news/20261225-live-commentator-kids-table-hockey/" target="_blank" rel="noopener">「子どもと遊ぶテーブルホッケー」をライブ実況するシステムを構築した猛者が登場</a></li></ul>
+    </section>
+
+    <section class="page" id="hatena-it" data-index="10" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>はてブ テクノロジー</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.1 Q23 8.1 47 7.6 Q117 7.2 140 8.5 Q206 9.8 225 8.4 Q282 7.0 300 9.2 Q355 11.4 374 9.2 Q427 6.9 444 9.1 Q500 11.2 523 10.0 Q577 8.9 585 9.1 T600 9.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://forbesjapan.com/articles/detail/109990" target="_blank" rel="noopener">ビル・ゲイツが警鐘「AIで仕事は永久に失われる」　リスキリングが無意味になる時代の生存戦略 | Forbes JAPAN 公式サイト（フォーブス ジャパン）</a></li>
+<li><a href="https://zenn.dev/gixo/articles/ai-digital-design-system" target="_blank" rel="noopener">デジタル庁デザインシステムを Claude に渡したら、色を名前で話せるようになった</a></li>
+<li><a href="https://note.com/universax/n/n24a54bb0d268" target="_blank" rel="noopener">エンジニアという仕事を緩やかに消滅させ、「暇と退屈」を再獲得していくための個人と組織の覚書｜Yohei Kajiwara</a></li>
+<li><a href="https://www.talpkeyboard.com/entry/meta-muse-gadgets-open-source-esp32-raspberry-pi-ai" target="_blank" rel="noopener">Meta Muse Gadgets｜ESP32やRaspberry PiでAIエージェント用デバイスを自作できるオープンソースSDK - TALPKEYBOARD BLOG</a></li>
+<li><a href="https://zenn.dev/knowledgework/articles/5ac6eb1e8ad4b2" target="_blank" rel="noopener">AI 時代のソフトウェアエンジニアの生き方と学び方</a></li>
+<li><a href="https://migawari-iv.hatenablog.com/entry/2026/12/25/213021" target="_blank" rel="noopener">俺の飯のタネだったマルウェア解析の仕事はもうAIに奪われた気がする - 切られたしっぽ</a></li>
+<li><a href="https://zenn.dev/gemcook/articles/claude-projects-intro" target="_blank" rel="noopener">Claude Projectがアップデートされたので、改めて入門してみた：概要と使い方</a></li>
+<li><a href="https://zenn.dev/ito/articles/a1631a5b666a67" target="_blank" rel="noopener">ダークファクトリーを作るためのメンタルモデルと実装例</a></li>
+<li><a href="https://ascii.jp/elem/000/004/464/4464599/" target="_blank" rel="noopener">Googleフォトは使いにくい──ありがたいけどね。</a></li>
+<li><a href="https://findy-code.io/media/articles/chotto-wakaru-ainihongo" target="_blank" rel="noopener">AIの日本語は、単語より文の組み立てから直す。yomiyasu作者が語る推敲の設計 - Findy Media</a></li></ul>
+    </section>
+
+    <section class="page" id="hacker-news" data-index="11" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>Hacker News（海外）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.4 Q19 8.4 38 8.1 Q98 7.7 121 9.8 Q189 11.9 211 11.8 Q276 11.8 296 11.4 Q355 10.9 372 9.3 Q422 7.6 437 9.5 Q487 11.4 508 10.6 Q562 9.7 574 9.2 T600 8.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://9mothers.com/careers" target="_blank" rel="noopener">9 Mothers (YC P26) Is Hiring in Austin, TX</a></li>
+<li><a href="https://www.cnn.com/2026/12/24/europe/london-facial-recognition-cameras-surveillance-intl-gbr" target="_blank" rel="noopener">London&#x27;s facial recognition cameras blur the lines between security and privacy</a></li>
+<li><a href="https://github.com/MaxGramser/homeassistant_espscreen" target="_blank" rel="noopener">Show HN: Touch screens for Home Assistant – esphome / lvgl</a></li>
+<li><a href="https://nick-black.com/dankwiki/index.php/Glibc_cbrt_is_not_monotonic" target="_blank" rel="noopener">Glibc cbrt is not monotonic</a></li>
+<li><a href="https://hardenedvault.com/articles/sonicboom-v0-2-0" target="_blank" rel="noopener">SonicBoom-v0.2.0, Vulkan and compacted SBoM</a></li>
+<li><a href="https://datatracker.ietf.org/meeting/125/materials/slides-125-happy-hev3-in-firefox-00" target="_blank" rel="noopener">Happy Eyeballs v3 in Firefox</a></li>
+<li><a href="https://github.com/resarytrew/bookworm" target="_blank" rel="noopener">Bookworm is a 3D PDF reader</a></li>
+<li><a href="https://www.science.org/doi/10.1126/science.ael6556?referrer=https%3A%2F%2Fvix.ing%2F" target="_blank" rel="noopener">Abandonment of safe medical advice by LLMs under patient resistance</a></li>
+<li><a href="https://www.eevblog.com/forum/microcontrollers/in-browser-stm32-bare-metal-ide/" target="_blank" rel="noopener">In-browser STM32 bare metal Arduino-like IDE</a></li>
+<li><a href="https://www.asminternational.org/thin-nbp-wires-outperform-copper-in-computer-chips/" target="_blank" rel="noopener">Thin NbP wires outperform copper in computer chips</a></li></ul>
+    </section>
+
+    <section class="page" id="npb-central" data-index="12" data-sec="10">
+      <p class="script">Today&#x27;s news</p>
+      <h2>プロ野球順位表：セ・リーグ</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.4 Q19 9.4 38 8.9 Q93 8.5 109 8.9 Q163 9.4 184 9.6 Q248 9.9 271 10.9 Q333 11.9 349 10.7 Q396 9.4 413 10.1 Q461 10.7 475 8.7 Q524 6.7 544 7.3 Q587 8.0 592 9.0 T600 10.0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">1位 阪神（79勝62敗2分, 勝率.560）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">2位 巨人（76勝64敗3分, 勝率.543）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">3位 DeNA（71勝69敗3分, 勝率.507）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">4位 広島（61勝78敗4分, 勝率.439）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">5位 ヤクルト（61勝80敗2分, 勝率.433）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">6位 中日（60勝81敗2分, 勝率.426）</a></li></ul>
+    </section>
+
+    <section class="page" id="npb-pacific" data-index="13" data-sec="10">
+      <p class="script">Today&#x27;s news</p>
+      <h2>プロ野球順位表：パ・リーグ</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.2 Q15 10.2 30 10.3 Q76 10.3 93 8.4 Q140 6.5 155 7.2 Q208 7.9 231 7.6 Q293 7.2 309 8.8 Q358 10.4 373 9.6 Q419 8.9 435 7.4 Q489 6.0 511 7.4 Q566 8.8 578 9.4 T600 10.0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">1位 ソフトバンク（91勝49敗3分, 勝率.650）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">2位 西武（79勝60敗4分, 勝率.568）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">3位 日本ハム（78勝62敗3分, 勝率.557）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">4位 オリックス（65勝76敗2分, 勝率.461）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">5位 ロッテ（63勝77敗3分, 勝率.450）</a></li>
+<li><a href="https://baseball.yahoo.co.jp/npb/standings/" target="_blank" rel="noopener">6位 楽天（58勝84敗1分, 勝率.408）</a></li></ul>
+    </section>
+
+    <section class="page" id="j1" data-index="14" data-sec="10">
+      <p class="script">Today&#x27;s news</p>
+      <h2>J1順位表</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.9 Q22 9.9 43 9.5 Q106 9.2 126 7.6 Q184 6.1 203 7.1 Q259 8.1 276 7.4 Q328 6.8 344 8.3 Q395 9.9 415 9.4 Q473 8.9 491 8.3 Q543 7.6 559 8.9 Q594 10.1 596 9.2 T600 8.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul class="long"><li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">1位 FC東京（勝点45・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">2位 広島（勝点38・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">3位 柏（勝点38・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">4位 町田（勝点37・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">5位 神戸（勝点36・19試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">6位 川崎F（勝点34・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">7位 横浜FM（勝点31・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">8位 鹿島（勝点31・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">9位 岡山（勝点26・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">10位 京都（勝点25・19試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">11位 G大阪（勝点25・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">12位 千葉（勝点25・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">13位 浦和（勝点25・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">14位 名古屋（勝点23・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">15位 清水（勝点23・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">16位 水戸（勝点21・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">17位 C大阪（勝点19・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">18位 東京V（勝点18・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">19位 長崎（勝点16・20試合）</a></li>
+<li><a href="https://soccer.yahoo.co.jp/jleague/category/j1/standings" target="_blank" rel="noopener">20位 福岡（勝点9・20試合）</a></li></ul>
+    </section>
+
+    <section class="page" id="mleague" data-index="15" data-sec="10">
+      <p class="script">Today&#x27;s news</p>
+      <h2>Mリーグ順位表</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.3 Q21 9.3 42 10.5 Q102 11.6 120 9.7 Q177 7.8 198 7.3 Q260 6.8 281 6.5 Q343 6.2 364 6.3 Q424 6.3 441 6.9 Q490 7.4 505 9.2 Q551 11.0 567 10.2 T600 9.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://m-league.jp/" target="_blank" rel="noopener">1位 セガサミーフェニックス（+500.9pt・92試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">2位 赤坂ドリブンズ（+388.2pt・92試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">3位 KADOKAWAサクラナイツ（+270.9pt・92試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">4位 TEAM RAIDEN / 雷電（+186.9pt・92試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">5位 KONAMI 麻雀格闘倶楽部（-2.2pt・92試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">6位 U-NEXT Pirates（-4.6pt・94試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">7位 EARTH JETS（-32.4pt・94試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">8位 BEAST X（-308.2pt・94試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">9位 EX風林火山（-327.9pt・92試合）</a></li>
+<li><a href="https://m-league.jp/" target="_blank" rel="noopener">10位 渋谷ABEMAS（-671.6pt・94試合）</a></li></ul>
+    </section>
+
+    <section class="page" id="sports" data-index="16" data-sec="20">
+      <p class="script">Today&#x27;s news</p>
+      <h2>Yahoo!スポーツ</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.6 Q20 9.6 40 9.1 Q100 8.7 119 8.2 Q178 7.7 198 7.9 Q252 8.2 266 8.3 Q318 8.4 340 7.7 Q400 7.1 416 8.0 Q465 8.9 482 10.1 Q533 11.2 551 9.5 Q590 7.8 593 8.5 T600 9.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://news.yahoo.co.jp/articles/d016db89756943f68b0951cbf08174f0d518ff81?source=rss" target="_blank" rel="noopener">【フィギュア】島田麻央は涙「悔しい気持ちも必要だと教えてくれた」３A＆４T失敗(日刊スポーツ)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/3371e309322d3ca8fd2dc43ebaad0e72b0c14205?source=rss" target="_blank" rel="noopener">巨人ジュニア・伊藤誉、雪が舞う寒さの中で親孝行の快投　父は1996年ヤクルトドラフト1位【NPBジュニアトーナメント】(中日スポーツ)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/4ddbced5f55129c485adc04bf2756bbc87d3de2f?source=rss" target="_blank" rel="noopener">【フィギュア】青木祐奈は６位　合計２０１・１１点「声援がしっかり届いて頑張ることができている」と感謝…全日本女子フリー(スポーツ報知)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/297799e4b17d0e2c6d3a06c7cc02cb5831e38927?source=rss" target="_blank" rel="noopener">選手ミーティング経て7発快勝!!連覇を狙う鹿島ユースのW主将MF大貫琉偉「今いるメンバーでも優勝できる」(ゲキサカ)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/b79d9c6af031a434951b18fc75333b4ca12763af?source=rss" target="_blank" rel="noopener">【Bプレミア結果まとめ】仙台と名古屋Dが20勝到達…“三河ダービー”は1点差で三遠に軍配｜Bリーグ(DAZN News)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/ba95270a3497c50be442cf910b386f6b095b8eca?source=rss" target="_blank" rel="noopener">【蒲郡ボート】小野達哉　２日目２、１着も反省の弁「何してるんだろうって感じです」(東スポWEB)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/e2f1884f0709dd8716c8df1006acd579ab51dce9?source=rss" target="_blank" rel="noopener">10連覇が途切れた夏から、世界3冠へ。42歳・安井友梨が足元だけを見つめた理由【世界女王への軌跡#3】(FITNESS LOVE)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/f3ee91760dd5351f35ca52b468a10f8405b677f9?source=rss" target="_blank" rel="noopener">「転倒したのに…凄すぎる」島田麻央、ジャンプ失敗で“連勝記録ストップ”も全日本３位にファン感動「ちょっと泣けてきた」「守りに入らなかった」(THE DIGEST)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/8f8c19712115476bf47946a4e75b6303763eebf4?source=rss" target="_blank" rel="noopener">GPファイナル女王・島田麻央 まさかの連続失敗 45連勝でストップ 全日本フィギュア初制覇ならず3位(テレ東スポーツ)</a></li>
+<li><a href="https://news.yahoo.co.jp/articles/5d33250361e68bb7cd70916123653cd8e0223195?source=rss" target="_blank" rel="noopener">【蒲郡ボート】暫定トップは金児隆太　ほか下出卓矢、萩原秀人ら9選手が3日目は無事故完走で準優勝戦当確(中日スポーツ)</a></li></ul>
+    </section>
+
+    <section class="page" id="igda" data-index="17" data-sec="20">
+      <p class="script">Games</p>
+      <h2>IGDA日本</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.9 Q18 9.9 36 8.3 Q90 6.6 108 6.8 Q164 7.0 182 7.8 Q234 8.6 249 9.0 Q292 9.4 306 9.3 Q354 9.3 373 9.0 Q432 8.8 452 10.1 Q509 11.4 526 10.8 Q569 10.2 579 9.4 T600 8.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://igda.jp/2026/12/20/17465/" target="_blank" rel="noopener">福岡でつくる。誰かに遊んでもらう。 福岡ゲームマラソン2027、参加者募集！</a></li>
+<li><a href="https://igda.jp/2026/12/19/17454/" target="_blank" rel="noopener">「個人情報保護ワーキンググループ」発足のお知らせ</a></li>
+<li><a href="https://igda.jp/2026/12/19/17448/" target="_blank" rel="noopener">SIG-AUDIO 2027 Vol.01 オンラインセミナー「効果音制作解体新書」(1/22)</a></li>
+<li><a href="https://igda.jp/2026/12/17/17440/" target="_blank" rel="noopener">SIG-NS勉強会 -セキュリティ脆弱時代にどう生きるか？-　(1/26)</a></li>
+<li><a href="https://igda.jp/2026/12/06/17423/" target="_blank" rel="noopener">SIG-地方創生オンラインセミナー2026.11.13 開催レポート</a></li>
+<li><a href="https://igda.jp/2026/12/05/17399/" target="_blank" rel="noopener">書籍『ゲーマーズ・ブレイン 2.0：ゲーム性を伝えるUXの心理学的アプローチ』発刊</a></li>
+<li><a href="https://igda.jp/2026/12/01/17338/" target="_blank" rel="noopener">IGDA日本新年会2027(1/17)</a></li>
+<li><a href="https://igda.jp/2026/11/29/17369/" target="_blank" rel="noopener">GDC Festival of Gaming、第15回「State of the Game Industry Report」を発表：生成AIの導入率、雇用環境、労働実態など、ゲーム業界の最新動向を明らかに</a></li>
+<li><a href="https://igda.jp/2026/11/24/17317/" target="_blank" rel="noopener">SIG-Indiedev(仮)第二回イベント『インディーゲーム開発者における「デバンキング問題」の実態と対策』録画・議事録非公開のオンラインセッションと情報ご提供のお願い</a></li>
+<li><a href="https://igda.jp/2026/11/17/17313/" target="_blank" rel="noopener">人工知能のための哲学塾 第五期 第参夜(12/17)</a></li></ul>
+    </section>
+
+    <section class="page" id="gamebiz" data-index="18" data-sec="20">
+      <p class="script">Games</p>
+      <h2>gamebiz（業界）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.3 Q17 8.3 34 8.4 Q87 8.4 107 7.6 Q169 6.8 192 6.9 Q256 6.9 275 6.4 Q335 5.8 357 7.1 Q417 8.4 434 8.6 Q482 8.9 497 8.2 Q546 7.5 564 8.3 T600 9.0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://gamebiz.jp/news/437257" target="_blank" rel="noopener">アルカナディア グリームギャザラーズ製作委員会、『アルカナディア - Gleam Gatherers -』を27年1月6日にリリース決定</a></li>
+<li><a href="https://gamebiz.jp/news/437233" target="_blank" rel="noopener">2027年冬アニメ 放送情報まとめ…『BanG Dream! MyGO!!!!! // Ave Mujica』『新 美味しんぼ』など放送</a></li>
+<li><a href="https://gamebiz.jp/news/437251" target="_blank" rel="noopener">『AION2』8日連続首位を強さ発揮　新カードパック追加の『シャドバWB』がトップで終える　Steam(12/19～12/25)売上ランキング振り返り</a></li>
+<li><a href="https://gamebiz.jp/news/437248" target="_blank" rel="noopener">『FGO』がGoogle Playで独走、8日連続首位　『eFootball』最多4日間の首位ストア　売上ランキング振り返り(12/19～12/25)</a></li>
+<li><a href="https://gamebiz.jp/news/437278" target="_blank" rel="noopener">VIPO、共同展示イベント「JAPAN INDIE GAME 祭」を開催決定…発売済みのインディーゲーム50作品程度を募集</a></li>
+<li><a href="https://gamebiz.jp/news/437277" target="_blank" rel="noopener">Hakuroku、ボードゲーム3作品を収録した『Hakuroku ゲームコレクション』を2026年12月30日にSteamで正式リリース</a></li>
+<li><a href="https://gamebiz.jp/news/437276" target="_blank" rel="noopener">ブシロード、『ガルパ』年末年始の情報を発表…ドリフェスガチャ、アーティストタイアップ情報、追加楽曲など</a></li>
+<li><a href="https://gamebiz.jp/news/437275" target="_blank" rel="noopener">CLOViZ、東大発の麻雀上達アプリ『麻雀キューズ』の正式版をリリース</a></li>
+<li><a href="https://gamebiz.jp/news/437274" target="_blank" rel="noopener">Millmol、自社のゲーム制作・運営を担うインディーゲームレーベル「Millmol Games」を設立…第1弾『Catnap Fishing』を発表</a></li>
+<li><a href="https://gamebiz.jp/news/437271" target="_blank" rel="noopener">【ジャンプフェスタ2027】集英社ゲームズブースをレポート！　『呪術廻戦』『封神演義』の試遊や『ゴールデンカムイ』のフォトスポットなど多彩な企画を展開</a></li></ul>
+    </section>
+
+    <section class="page" id="game-developer" data-index="19" data-sec="20">
+      <p class="script">Games</p>
+      <h2>Game Developer（海外の業界・開発）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.2 Q24 8.2 47 7.4 Q111 6.5 128 7.3 Q175 8.1 189 7.4 Q235 6.7 253 7.1 Q313 7.5 337 7.0 Q401 6.5 419 7.3 Q473 8.0 491 6.9 Q544 5.8 563 7.7 T600 9.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.gamedeveloper.com/mobile/gdc-side-quest-what-wordle-and-connections-taught-the-new-york-times-about-making-crossplay" target="_blank" rel="noopener">GDC Side Quest - What Wordle and Connections Taught the New York Times about making Crossplay</a></li>
+<li><a href="https://www.gamedeveloper.com/business/steam-tightens-rules-around-third-party-events-and-eliminates-next-fest-replacements" target="_blank" rel="noopener">Steam tightens rules around third-party events, eliminates Next Fest replacements</a></li>
+<li><a href="https://www.gamedeveloper.com/business/a-judge-rules-sony-has-no-obligation-to-pay-tariff-refunds-back-to-customers" target="_blank" rel="noopener">Judge rules Sony has no obligation to pay tariff refunds back to customers</a></li>
+<li><a href="https://www.gamedeveloper.com/business/007-first-light-sequel-announced-in-conjunction-with-amazon-mgm" target="_blank" rel="noopener">007 First Light sequel announced in conjunction with Amazon MGM</a></li>
+<li><a href="https://www.gamedeveloper.com/business/sony-ceo-says-the-company-is-not-rushing-to-next-generation" target="_blank" rel="noopener">Sony CEO says the company is not rushing its next-generation consoles</a></li>
+<li><a href="https://www.gamedeveloper.com/marketing/-it-s-fine-if-they-all-leave-rgg-studio-head-dismisses-growing-female-fanbase-in-livestream-appearance" target="_blank" rel="noopener">&#x27;It&#x27;s fine if they all leave:&#x27; RGG studio head dismisses growing female fanbase in livestream appearance</a></li>
+<li><a href="https://www.gamedeveloper.com/programming/give-yourself-a-game-security-primer-with-gdc-s-anti-cheat-report" target="_blank" rel="noopener">Give yourself a game security primer with GDC&#x27;s anti-cheat report</a></li>
+<li><a href="https://www.gamedeveloper.com/console/report-head-of-halo-studios-pierre-hintze-is-departing-the-company" target="_blank" rel="noopener">Head of Halo Studios Pierre Hintze is departing the company</a></li>
+<li><a href="https://www.gamedeveloper.com/business/myst-creator-rand-miller-retires-cyan-worlds-taps-new-ceo" target="_blank" rel="noopener">Myst creator Rand Miller retires, Cyan Worlds taps new CEO</a></li>
+<li><a href="https://www.gamedeveloper.com/business/gamemaker-restructures-lays-off-undisclosed-number-of-staff" target="_blank" rel="noopener">GameMaker restructures, lays off undisclosed number of staff</a></li></ul>
+    </section>
+
+    <section class="page" id="kotaku" data-index="20" data-sec="20">
+      <p class="script">Games</p>
+      <h2>Kotaku（海外）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.9 Q21 8.9 42 8.6 Q98 8.2 112 9.4 Q158 10.6 175 10.7 Q232 10.8 254 9.5 Q313 8.2 330 10.0 Q382 11.8 401 9.2 Q460 6.6 478 7.6 Q531 8.7 546 9.3 Q582 9.9 588 9.6 T600 9.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://kotaku.com/robert-eggers-werwulf-is-an-engaging-uncompromising-contest-between-grotesqueries-2001013492" target="_blank" rel="noopener">Robert Eggers’ Werwulf Is An Engaging, Uncompromising Contest Between Grotesqueries</a></li>
+<li><a href="https://kotaku.com/lego-racers-receives-brand-new-tracks-nearly-30-years-after-release-2001013486" target="_blank" rel="noopener">Lego Racers Receives Brand New Tracks Nearly 30 Years After Release</a></li>
+<li><a href="https://kotaku.com/everything-we-loved-in-2026-that-wasnt-video-games-2001013011" target="_blank" rel="noopener">Everything We Loved In 2026 (That Wasn’t A Video Game)</a></li>
+<li><a href="https://kotaku.com/do-this-one-important-thing-before-gifting-a-video-game-console-on-christmas-2001013036" target="_blank" rel="noopener">Do This One Important Thing Before Gifting A Video Game Console On Christmas</a></li>
+<li><a href="https://kotaku.com/tokyos-many-gaming-christmas-lights-are-cool-but-exist-for-a-reason-2001012919" target="_blank" rel="noopener">Tokyo’s Many Gaming Christmas Lights Are Cool, But Exist For A Reason</a></li>
+<li><a href="https://kotaku.com/ancient-wind-demon-head-pazuzu-found-in-luggage-end-times-2001013091" target="_blank" rel="noopener">Pazuzu, King Of The Wind Demons’ Head Found In Luggage, So It’s Definitely The End Times</a></li>
+<li><a href="https://kotaku.com/valve-surprises-deadlock-players-with-67-christmas-themed-items-that-destroy-the-games-ranked-mode-2001013066" target="_blank" rel="noopener">Valve Surprises Deadlock Players With 67 Christmas-Themed Items That Destroy The Game’s Ranked Mode</a></li>
+<li><a href="https://kotaku.com/epic-is-using-ai-to-make-games-but-will-ban-players-who-use-ai-to-play-fortnite-2001013050" target="_blank" rel="noopener">Epic Is Using AI To Make Games But Will Ban Players Who Use AI To Play Fortnite</a></li>
+<li><a href="https://kotaku.com/lucia-actor-manni-perez-kicks-ass-while-bringing-her-gta-6-character-to-life-in-new-travis-scott-video-2001013035" target="_blank" rel="noopener">Lucia Actor Manni Perez Kicks Ass While Bringing Her GTA 6 Character To Life In New Travis Scott Video</a></li>
+<li><a href="https://kotaku.com/love-and-deepspace-studio-bans-the-word-valko-fuels-dumpster-fire-2001013020" target="_blank" rel="noopener">Love And Deepspace Studio Bans The Word ‘Valko,’ Fuels Dumpster Fire</a></li></ul>
+    </section>
+
+    <section class="page" id="4gamer" data-index="21" data-sec="20">
+      <p class="script">Games</p>
+      <h2>4Gamer（一般）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.8 Q17 9.8 34 9.4 Q82 8.9 97 10.3 Q146 11.7 165 10.7 Q221 9.6 239 10.8 Q291 11.9 307 11.9 Q362 11.9 385 9.9 Q453 7.9 476 7.3 Q535 6.7 550 8.3 Q586 9.9 590 9.5 T600 9.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.4gamer.net/games/387/G038749/20261225030/" target="_blank" rel="noopener">「プリコネフェス2027」は2027年2月13日にオンライン開催。エウロスやラビリスタ（ニューイヤー），アネモネ（ニューイヤー）の発表も</a></li>
+<li><a href="https://www.4gamer.net/games/375/G037564/20261225017/" target="_blank" rel="noopener">「Escape from Tarkov」のSeason2“UNTAR Control”が開幕。4Gamerプロモコード配布中</a></li>
+<li><a href="https://www.4gamer.net/games/476/G047609/20261225054/" target="_blank" rel="noopener">「プロセカ」，総集編イベント「バーチャル・シンガー Memories」を開催</a></li>
+<li><a href="https://www.4gamer.net/games/039/G103932/20261225032/" target="_blank" rel="noopener">都市伝説を拳で鎮圧せよ。「世界虚構管理連盟: WPCA」クローズドαテストで見えたハンティングアクションの気持ちよさ【プレイレポ】</a></li>
+<li><a href="https://www.4gamer.net/games/448/G044868/20261221040/" target="_blank" rel="noopener">「GTA6」のバイスシティで昼飯にするなら？リトルキューバのパン屋を想像して作るキューバサンド。俺のコラボカフェ：Menu 095</a></li>
+<li><a href="https://www.4gamer.net/games/456/G045622/20261225046/" target="_blank" rel="noopener">「勝利の女神：NIKKE」，新年SP放送を12月27日19：00から配信。冬の装いのラプンツェルと紅蓮を描いたビジュアルも公開</a></li>
+<li><a href="https://www.4gamer.net/games/918/G091829/20261225073/" target="_blank" rel="noopener">「ペルソナ4 リバイバル」，雪の日に流れる楽曲「SNOWFLAKES -Revival-」の先行配信を開始。リリックビデオも公開</a></li>
+<li><a href="https://www.4gamer.net/games/991/G999101/20261225071/" target="_blank" rel="noopener">日本のインディーゲームをSteam特設ページで紹介。「JAPAN INDIE GAME 祭」に出展する発売済みの国産インディーゲームの募集がスタート</a></li>
+<li><a href="https://www.4gamer.net/games/897/G089770/20261225070/" target="_blank" rel="noopener">フロム・ソフトウェア，お年玉くじ付きニューイヤーカードの登録受付を開始。絵柄は「The Duskbloods」「ARMORED CORE PRISONER&#x27;S VIGIL」の2種類</a></li>
+<li><a href="https://www.4gamer.net/games/070/G107047/20261225067/" target="_blank" rel="noopener">PC＆スマホで遊べる「麻雀ファイトガール」の“コナステ版”が制作決定。事前登録特典の一部はアーケード版ですぐに使える</a></li></ul>
+    </section>
+
+    <section class="page" id="automaton" data-index="22" data-sec="20">
+      <p class="script">Games</p>
+      <h2>AUTOMATON（インディー中心）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.2 Q19 8.2 39 9.3 Q95 10.3 112 9.5 Q163 8.7 179 7.8 Q224 6.8 238 6.5 Q281 6.1 296 7.6 Q342 9.1 357 9.2 Q403 9.4 419 10.6 Q468 11.9 485 10.6 Q534 9.3 550 9.5 Q586 9.7 590 9.2 T600 8.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://automaton-media.com/articles/interviewsjp/20261226-487292/" target="_blank" rel="noopener">人気YouTuber・たっくー氏が作るホラーゲーム『八月三十二日』インタビュー。自身の祖母の家を忠実に再現、数千の怪談を語ってきた男が考える「怖いゲーム」とは</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261226-487288/" target="_blank" rel="noopener">Steamで開発者の本人確認が「爆速化した」との報告相次ぐ、まずは段階的運用からか。「3か月待ちが5分で終わる」新システム、“審査遅れ”の解消に期待</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261226-487281/" target="_blank" rel="noopener">因習村生活シム『ほの暮しの庭』、岐阜県各務原市の「ふるさと納税」の返礼品になる。実は日本一ソフトウェアと縁深い各務原市、寄附すればほのぼのホラー人気作がもらえる</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261226-487271/" target="_blank" rel="noopener">開発終了のステルスアクション『Thick As Thieves』、ソースコードをGitHubで公開。“オープンソース化”で作品の未来をコミュニティに託す</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261225-487244/" target="_blank" rel="noopener">タイムループ殺し屋FPS『DEATHLOOP』24時間限定で無料配布中、Epic Gamesストアにて。定価8778円の大作がタダ</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261225-487229/" target="_blank" rel="noopener">PS5『地球防衛軍6.2』最新生放送まとめ。新生物「危険植物」の“ぞわぞわムーブ”初披露、既存ミッションも敵倍増リニューアル</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261225-487183/" target="_blank" rel="noopener">文化庁など主催、Steamの国産インディーゲームイベント「JAPAN INDIE GAME 祭」来年3月に開催へ。参加費無料</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261225-487182/" target="_blank" rel="noopener">緊急メンテ中のCygames『アイドルマスター シンデレラガールズ スターライトステージ（デレステ）』12月28日ついにサービス再開へ。AWS移行含む復旧作業が進行中</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261225-487172/" target="_blank" rel="noopener">『パズドラ』の放置ゲーム『タスクバー＆ドラゴンズ』来年3月に「Steamコミュニティマーケット」対応へ。売れるし買える、みんなやりたかったやつ</a></li>
+<li><a href="https://automaton-media.com/articles/newsjp/20261225-487145/" target="_blank" rel="noopener">『白銀の城』のドジっ子メイド「フウ」の“ちゃんと強い”戦法が話題に。顔面全弾ブチ込み反復縦跳び</a></li></ul>
+    </section>
+
+    <section class="page" id="80lv" data-index="23" data-sec="20">
+      <p class="script">Games</p>
+      <h2>80.lv（3Dアート）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.0 Q16 10.0 33 9.9 Q80 9.7 95 10.9 Q139 12.1 154 11.5 Q202 10.8 219 9.3 Q275 7.8 296 7.1 Q356 6.4 374 6.7 Q423 7.0 437 7.0 Q484 7.0 504 8.9 Q558 10.9 572 9.7 T600 8.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://80.lv/articles/2026-gaming-industry-recap-gta-6-bioware-s-closure-sony-s-digital-shift/" target="_blank" rel="noopener">2026 Gaming Industry Recap: GTA 6, BioWare&#x27;s Closure &amp; Sony&#x27;s Digital Shift</a></li>
+<li><a href="https://80.lv/articles/80-level-contest-win-steam-keys-for-olga-spooky-cozy-mystery-game/" target="_blank" rel="noopener">80 Level Contest: Win Steam Keys for Olga, Spooky Cozy Mystery Game</a></li>
+<li><a href="https://80.lv/articles/eternal-strands-character-artist-shared-a-behind-the-scenes-look-at-oria/" target="_blank" rel="noopener">Eternal Strands Character Artist Shared a Behind-the-Scenes Look at Oria</a></li>
+<li><a href="https://80.lv/articles/evercade-nexus-review-a-new-kind-of-handheld-for-dedicated-retro-gaming/" target="_blank" rel="noopener">Evercade Nexus Review: A New Kind of Handheld for Dedicated Retro Gaming</a></li>
+<li><a href="https://80.lv/articles/baldur-s-gate-3-actor-thinks-craig-mazin-is-an-excellent-choice-as-the-live-action-sequel-creator/" target="_blank" rel="noopener">Baldur&#x27;s Gate 3 Actor Thinks &quot;Craig Mazin Is an Excellent Choice&quot; as the Live-Action Sequel Creator</a></li>
+<li><a href="https://80.lv/articles/this-creepy-eyeball-is-feeling-christmas-spirit/" target="_blank" rel="noopener">This Creepy Eyeball Is Feeling Christmas Spirit</a></li>
+<li><a href="https://80.lv/articles/2026-recap-the-biggest-3d-software-releases-new-tools/" target="_blank" rel="noopener">2026 Recap: The Biggest 3D Software Releases &amp; New Tools</a></li>
+<li><a href="https://80.lv/articles/global-games-market-value-stands-at-usd216-9b-gta-6-is-the-biggest-title-of-2026-more/" target="_blank" rel="noopener">Global Games Market Value Stands at $216.9B, GTA 6 Is the Biggest Title of 2026 &amp; More</a></li>
+<li><a href="https://80.lv/articles/handy-blender-tool-for-better-surface-decals/" target="_blank" rel="noopener">Handy Blender Tool For Better Surface Decals</a></li>
+<li><a href="https://80.lv/articles/this-open-world-farming-sim-looks-a-bit-like-arc-raiders/" target="_blank" rel="noopener">This Open-World Farming Sim Looks a Bit Like ARC Raiders</a></li></ul>
+    </section>
+
+    <section class="page" id="gamemakers" data-index="24" data-sec="20">
+      <p class="script">Games</p>
+      <h2>GameMakers</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.8 Q16 8.8 32 7.6 Q84 6.3 105 7.3 Q161 8.3 177 9.6 Q227 10.9 245 8.6 Q301 6.3 323 6.5 Q383 6.8 400 6.5 Q457 6.2 480 8.6 Q543 10.9 562 10.3 T600 9.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://gamemakers.jp/article/2026_12_26_155789/" target="_blank" rel="noopener">パストレーシング専用のオープンソースゲームエンジン「RayEngine」、アルファ版が提供中。今週のゲーム開発関連ツールまとめ</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_155615/" target="_blank" rel="noopener">「WePlay Expo JAPAN 2027」、インディーゲーム出展プランの申込受付を開始。「INDIE Live Expo」コラボ番組での紹介タイトルも募集中</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_155492/" target="_blank" rel="noopener">AI機能は未搭載の無料・オープンソースのペイントソフト「Ink Studio」、ver2.3.0がリリース。macOSにベータ対応</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_155331/" target="_blank" rel="noopener">中国ゲーム市場の動向を分析したレポートが公開。国内ゲーム市場の売上高は前年比5.88％増の約3,714億元（約8兆9,660億円）を記録</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_155365/" target="_blank" rel="noopener">Steam特設ページでゲームを共同展示。文化庁・IGDA日本などが主催の海外プロモーション支援企画「JAPAN INDIE GAME 祭」、参加者を1/25（月）まで募集</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_155332/" target="_blank" rel="noopener">「OpenCode」の開発元が新たなプログラミング言語「Blood」を公開。ガベージコレクションを使わず、Rustと同じ「所有権」でメモリを管理</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_154811/" target="_blank" rel="noopener">腰部に電動ダブルローラーを搭載したゲーミングチェア「AutoFull M6 Ultra+ 2.0」販売中。座面の送風・加熱にも対応</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_154958/" target="_blank" rel="noopener">『編集部セレクション！お年玉プレゼントキャンペーン2027』開催！Nintendo Switch 2やAirPods 5などが合計19名様に当たる</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_25_155217/" target="_blank" rel="noopener">1つのAIエージェントで複数のPCを操作できる「Hermes Agent 1.1.0」リリース。ローカルセッションをそのままクラウドへ移行可能</a></li>
+<li><a href="https://gamemakers.jp/article/2026_12_24_155176/" target="_blank" rel="noopener">Epic Gamesが実験的UE向けプラグイン「Control Rig Vehicle Builder」をFabで無料公開。Blenderで制作した車両モデルからアニメーション用のリグを一括生成</a></li></ul>
+    </section>
+
+    <section class="page" id="gamemakers-events" data-index="25" data-sec="20">
+      <p class="script">Games</p>
+      <h2>GameMakers イベントカレンダー（カンファレンス・展示会）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.4 Q24 9.4 47 10.2 Q114 10.9 133 9.7 Q185 8.4 199 9.2 Q241 10.0 257 9.4 Q306 8.7 325 7.6 Q382 6.6 400 8.3 Q457 10.1 477 9.8 Q533 9.5 550 9.8 Q588 10.1 592 9.9 T600 9.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.google.com/calendar/event?eid=MTFmZzR0azNhYnNqaGxuZ212bHAzMGplMHIgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">INDIE GAME WEB EVENT『MY GAME FES』Vol.4【展示会】（2026-12-25）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=MDBoZjRtb3E4YjZwNWRvYnIzNDlkbDliN2QgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">大阪ゲームダンジョン2【展示会】（2026-12-26）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=N2JtYmFrbmhrMjU3NnRyYzc3b2twc3M5Y3EgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">【締切】『DREAMSCAPE MINI at Shin-Maebashi』エントリー【展示会】（2027-01-08）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=NHNmZnZ1OXRrbDE2NXZ0bDVjcjFhbG9hcGUgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">【締切】『ゲームマーケット2027春』出展申込【展示会】（2027-01-14）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=M3F1Mm5mODJlNzhpMG1ycWJ1a3BpZmtmZm4gbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">SOLCRAFT2027 〜宮崎ゲーム・エンタメ祭り〜【展示会】（2027-01-16）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=MXAyMG5tb2tsdWMxbW12ZW11b2RndXBqZmUgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">【締切】『Plan B Festival』作品募集【展示会】（2027-01-17）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=N3NocGQxcDM1azMxcmk0bWhzOWQzZGh2YTAgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">【締切】『MIxJAM SHIBUYA』エントリー【展示会】（2027-01-17）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=NDgyczhwa2Q2ZDlhaXIyY2hxNTY2MDdhdTEgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener"> TAIPEI GAME SHOW 2027【展示会】（2027-01-21）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=MzVtNDRudjc1bm10MTZ1NmxwYzV1M2FzMDYgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">GAME PIT TOKYO 2027【展示会】（2027-01-23）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=M2ljOHZxazNzN2JmNXMxNzdhZGZibmllaDggbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">GGX Games Showcase 2nd【展示会】（2027-01-24）</a></li>
+<li><a href="https://www.google.com/calendar/event?eid=NG9zcWRtaGZuNmF0cmlzaThpZTNpaHFhdGkgbjdhN25sNGh2Nms2YjhnZGpianZha2o1bTRAZw" target="_blank" rel="noopener">ARCADE CIRCUIT 2027（アーケードサーキット2027）【カンファレンス】（2027-01-24）</a></li></ul>
+    </section>
+
+    <section class="page" id="steam-sale" data-index="26" data-sec="10">
+      <p class="script">Games</p>
+      <h2>Steamセール</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.8 Q18 8.8 37 10.1 Q88 11.4 102 11.4 Q147 11.3 164 9.6 Q214 8.0 230 8.6 Q284 9.3 304 10.3 Q368 11.4 391 10.5 Q458 9.5 478 9.5 Q532 9.5 546 9.3 Q581 9.1 587 8.7 T600 8.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://store.steampowered.com/app/1245620/" target="_blank" rel="noopener">ELDEN RING（-35% ¥6,006）</a></li>
+<li><a href="https://store.steampowered.com/app/2288340/" target="_blank" rel="noopener">ACE COMBAT 8: WINGS OF THEVE（-30% ¥6,853）</a></li>
+<li><a href="https://store.steampowered.com/app/1086940/" target="_blank" rel="noopener">Baldur&#x27;s Gate 3（-35% ¥5,524）</a></li>
+<li><a href="https://store.steampowered.com/app/814380/" target="_blank" rel="noopener">Sekiro™: Shadows Die Twice - GOTY Edition（-50% ¥4,180）</a></li>
+<li><a href="https://store.steampowered.com/app/3240220/" target="_blank" rel="noopener">グランド・セフト・オートV エンハンスト（-50% ¥2,190）</a></li>
+<li><a href="https://store.steampowered.com/app/3240220/" target="_blank" rel="noopener">グランド・セフト・オートV エンハンスト（-50% ¥2,190）</a></li>
+<li><a href="https://store.steampowered.com/app/1091500/" target="_blank" rel="noopener">サイバーパンク2077（-70% ¥2,633）</a></li>
+<li><a href="https://store.steampowered.com/app/3357650/" target="_blank" rel="noopener">PRAGMATA（-34% ¥5,273）</a></li>
+<li><a href="https://store.steampowered.com/app/3259780/" target="_blank" rel="noopener">ファイナルファンタジー レゾナンス（-10% ¥6,910）</a></li>
+<li><a href="https://store.steampowered.com/app/648800/" target="_blank" rel="noopener">Raft（-33% ¥1,742）</a></li></ul>
+    </section>
+
+    <section class="page" id="steam-new" data-index="27" data-sec="10">
+      <p class="script">Games</p>
+      <h2>Steam新作</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.1 Q21 10.1 41 9.3 Q98 8.6 113 9.7 Q161 10.8 179 9.4 Q238 7.9 261 8.1 Q326 8.4 344 7.6 Q396 6.7 411 7.9 Q456 9.0 471 7.6 Q526 6.2 549 7.8 Q596 9.5 598 9.2 T600 8.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://store.steampowered.com/app/5342180/" target="_blank" rel="noopener">Shovel That Snow: Nordic Cleaner（-40% ¥420）</a></li>
+<li><a href="https://store.steampowered.com/app/5278520/" target="_blank" rel="noopener">ARUFA - The Blade of Fate（¥0）</a></li>
+<li><a href="https://store.steampowered.com/app/5554130/" target="_blank" rel="noopener">TACTICTOE（¥0）</a></li>
+<li><a href="https://store.steampowered.com/app/5673770/" target="_blank" rel="noopener">Bloom Match（-10% ¥634）</a></li>
+<li><a href="https://store.steampowered.com/app/5737190/" target="_blank" rel="noopener">MOTHERSHIP Defence（-10% ¥760）</a></li>
+<li><a href="https://store.steampowered.com/app/5793640/" target="_blank" rel="noopener">Trust Me, I&#x27;m a Builder（-30% ¥689）</a></li>
+<li><a href="https://store.steampowered.com/app/3686020/" target="_blank" rel="noopener">Cozy Trails（-20% ¥1,120）</a></li>
+<li><a href="https://store.steampowered.com/app/5428300/" target="_blank" rel="noopener">MOI（-20% ¥159）</a></li>
+<li><a href="https://store.steampowered.com/app/5043970/" target="_blank" rel="noopener">Splitbeat（-20% ¥564）</a></li>
+<li><a href="https://store.steampowered.com/app/5783210/" target="_blank" rel="noopener">Cursor Premier（¥1,400）</a></li></ul>
+    </section>
+
+    <section class="page" id="hachima" data-index="28" data-sec="20">
+      <p class="script">Games</p>
+      <h2>はちま起稿</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.2 Q16 9.2 33 9.4 Q89 9.7 111 10.3 Q175 10.9 192 9.0 Q245 7.2 263 7.0 Q319 6.9 340 8.8 Q401 10.8 420 8.3 Q474 5.8 490 6.2 Q538 6.6 555 7.4 Q593 8.2 595 8.6 T600 9.0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="http://blog.esuteru.com/archives/10597952.html" target="_blank" rel="noopener">【自衛隊リンチ事件】小泉大臣の情報伝達不備、海外大手メディアBBCにも報じられてしまう</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597950.html" target="_blank" rel="noopener">いのちの党、いのち尽きる… 所属する参院議員5人全員が離党届提出し幹事長ブチギレ「議員辞職して党に議席返還しろ」</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597946.html" target="_blank" rel="noopener">【？？？】京都地検、トクリュウ「最上位」とみられていた男性をなぜか不起訴にしてしまう</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597886.html" target="_blank" rel="noopener">ドンキのポイント「majica」4500万円分を不正取得した中国籍9人逮捕！1800万円分が使用される</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597784.html" target="_blank" rel="noopener">『ぶつかりおばさん』が駅で男性に体当たり → 跳ね返されて転倒し「ひったくりだ！」と自ら110番！警察沙汰になってしまう</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597652.html" target="_blank" rel="noopener">【悲報】にじさんじの公式カードゲーム、裁断が粗すぎると話題に！開封直後なのにボロボロ…</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597644.html" target="_blank" rel="noopener">【悲報】ドラマ版『ハリポタ』、新スネイプ先生の演技がヤバい…</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597640.html" target="_blank" rel="noopener">【悲報】人気声優・ファイルーズあいさん、街中でヤバすぎる目にあってしまう</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597636.html" target="_blank" rel="noopener">X民「出勤途中に道路の真ん中でオドオドしていた初老の女性、声を掛けて警察に保護してもらった」→その後、ドラマみたいな展開にｗｗｗｗｗｗｗ</a></li>
+<li><a href="http://blog.esuteru.com/archives/10597632.html" target="_blank" rel="noopener">ゲームでふるさと納税！日本一ソフトウェア『ほの暮しの庭』が岐阜県各務原市の返礼品に追加！！</a></li></ul>
+    </section>
+
+    <section class="page" id="jin115" data-index="29" data-sec="20">
+      <p class="script">Games</p>
+      <h2>オレ的ゲーム速報＠刃</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.3 Q20 8.3 41 7.7 Q98 7.1 115 9.4 Q172 11.6 195 8.8 Q261 6.0 279 6.5 Q331 6.9 347 8.0 Q402 9.1 426 8.1 Q493 7.1 513 8.1 Q565 9.0 577 8.7 T600 8.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://jin115.com/archives/52464998.html" target="_blank" rel="noopener">バイクの騒音苦情で駆け付けた警察官さん、現場で〇〇して減給処分 → ネット上で「警察官の鏡。5階級特進させるべき」などと称賛されまくるｗｗｗｗｗｗ</a></li>
+<li><a href="https://jin115.com/archives/52464995.html" target="_blank" rel="noopener">子供向け漫画雑誌『なかよし』、デモ参加時に掲げる用の付録をつけ大炎上</a></li>
+<li><a href="https://jin115.com/archives/52464989.html" target="_blank" rel="noopener">漫画家さん、編集部にファンレターを全て◯◯されていたことを告白→ガチで大炎上・・・しかもまさかの◯◯編集部で地獄に</a></li>
+<li><a href="https://jin115.com/archives/52464988.html" target="_blank" rel="noopener">会社の忘年会の幹事「会費が4000円余ったけどご褒美として貰っちゃおｗ」 → 後日、最悪なことになっていた・・・</a></li>
+<li><a href="https://jin115.com/archives/52464945.html" target="_blank" rel="noopener">『ありす、宇宙までも』最新8巻まですべて「50％オフ」クーポンセール！全8巻「6,072円」→「3,036円」！勉強ができない少女が宇宙飛行士を目指す、泣ける青春漫画！</a></li>
+<li><a href="https://jin115.com/archives/52464986.html" target="_blank" rel="noopener">【悲報】ゆうちょ銀行、やられる…</a></li>
+<li><a href="https://jin115.com/archives/52464979.html" target="_blank" rel="noopener">【自衛隊員死亡事件】小泉防衛相への報告メール、”私的訓練”を「格闘イベント」と修正させた人物、判明する</a></li>
+<li><a href="https://jin115.com/archives/52464941.html" target="_blank" rel="noopener">『BLUE GIANT』シリーズ最新巻まですべて「50％オフ」クーポンセール！全39巻「33,385円」→「16,694円」！映画化もされたジャズ漫画の名作！</a></li>
+<li><a href="https://jin115.com/archives/52464980.html" target="_blank" rel="noopener">【マジで注意】『スーパーダンガンロンパ２×２』、既にネタバレ動画が出回り公式が注意喚起！ソフトの入手手段がヤバすぎる…</a></li>
+<li><a href="https://jin115.com/archives/52464977.html" target="_blank" rel="noopener">今時の女子、ガチでヤバすぎて外国人に「○○」と呼ばれてしまう・・・</a></li></ul>
+    </section>
+
+    <section class="page" id="movie-new" data-index="30" data-sec="20">
+      <p class="script">Films &amp; videos</p>
+      <h2>映画：今週公開</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.0 Q15 8.0 31 10.0 Q79 12.1 97 11.3 Q147 10.5 162 11.2 Q210 11.9 229 11.7 Q289 11.5 312 8.9 Q379 6.4 400 8.4 Q461 10.4 480 10.9 Q533 11.4 550 10.7 Q587 10.0 592 9.6 T600 9.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://eiga.com/movie/107400/" target="_blank" rel="noopener">Untold 奇跡の逆転、ジャイアンツビクトリー（12月21日(月)）</a></li>
+<li><a href="https://eiga.com/movie/107513/" target="_blank" rel="noopener">パンタナールのジャガー（12月22日(火)）</a></li>
+<li><a href="https://eiga.com/movie/107486/" target="_blank" rel="noopener">ゼムスタ　私たちの倍返し（12月23日(水)）</a></li>
+<li><a href="https://eiga.com/movie/103488/" target="_blank" rel="noopener">SUKIYAKI 上を向いて歩こう（12月25日(金)）</a></li>
+<li><a href="https://eiga.com/movie/105889/" target="_blank" rel="noopener">BYE BYE LOVE 探偵はBARにいる（12月25日(金)）</a></li>
+<li><a href="https://eiga.com/movie/106626/" target="_blank" rel="noopener">ジュマンジ　オープンワールド（12月25日(金)）</a></li>
+<li><a href="https://eiga.com/movie/106826/" target="_blank" rel="noopener">妖怪、化物をひろう（12月25日(金)）</a></li>
+<li><a href="https://eiga.com/movie/106741/" target="_blank" rel="noopener">巨頭オ（12月25日(金)）</a></li>
+<li><a href="https://eiga.com/movie/106783/" target="_blank" rel="noopener">キミノオト（12月25日(金)）</a></li>
+<li><a href="https://eiga.com/movie/105868/" target="_blank" rel="noopener">きみに贈る最強のうた（12月25日(金)）</a></li></ul>
+    </section>
+
+    <section class="page" id="movie-ranking" data-index="31" data-sec="10">
+      <p class="script">Films &amp; videos</p>
+      <h2>映画：アクセスランキング</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.1 Q17 10.1 34 8.7 Q91 7.2 114 6.9 Q179 6.6 200 8.6 Q262 10.5 282 9.2 Q343 7.9 364 9.8 Q423 11.7 442 11.7 Q500 11.7 520 9.9 Q571 8.1 580 8.9 T600 9.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://eiga.com/movie/107341/" target="_blank" rel="noopener">1位 VIVANT（評価3.1）</a></li>
+<li><a href="https://eiga.com/movie/97593/" target="_blank" rel="noopener">2位 アベンジャーズ　ドゥームズデイ（評価3.2）</a></li>
+<li><a href="https://eiga.com/movie/104923/" target="_blank" rel="noopener">3位 劇場版　薬屋のひとりごと　亡妃の秘宝（評価3.7）</a></li>
+<li><a href="https://eiga.com/movie/102826/" target="_blank" rel="noopener">4位 ゴジラ－0.0（評価3.8）</a></li>
+<li><a href="https://eiga.com/movie/106414/" target="_blank" rel="noopener">5位 レイ・ガン（評価3.7）</a></li>
+<li><a href="https://eiga.com/movie/106264/" target="_blank" rel="noopener">6位 人生を変えたコント（評価4.7）</a></li>
+<li><a href="https://eiga.com/movie/105854/" target="_blank" rel="noopener">7位 デューン　砂の惑星 PART3（評価3.9）</a></li>
+<li><a href="https://eiga.com/movie/107110/" target="_blank" rel="noopener">8位 ミラ・ジョヴォヴィッチ in プロテクター（評価3.2）</a></li>
+<li><a href="https://eiga.com/movie/105408/" target="_blank" rel="noopener">9位 チルド（評価3.4）</a></li>
+<li><a href="https://eiga.com/movie/106459/" target="_blank" rel="noopener">10位 薔薇の鎖（評価2.7）</a></li></ul>
+    </section>
+
+    <section class="page" id="amazon-prime-video" data-index="32" data-sec="10">
+      <p class="script">Films &amp; videos</p>
+      <h2>配信ランキング：Amazon Prime Video</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.1 Q15 8.1 30 10.0 Q75 11.8 90 9.5 Q140 7.3 161 7.9 Q219 8.6 235 10.2 Q280 11.8 294 11.2 Q338 10.7 354 11.2 Q407 11.7 427 8.8 Q489 5.8 511 8.1 Q567 10.4 578 9.7 T600 9.0" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://eiga.com/movie/102093/" target="_blank" rel="noopener">1位 Michael マイケル</a></li>
+<li><a href="https://eiga.com/movie/81507/" target="_blank" rel="noopener">2位 シン・ゴジラ</a></li>
+<li><a href="https://eiga.com/movie/102255/" target="_blank" rel="noopener">3位 ファーストキス 1ST KISS</a></li>
+<li><a href="https://eiga.com/movie/88331/" target="_blank" rel="noopener">4位 15時17分、パリ行き</a></li>
+<li><a href="https://eiga.com/movie/101590/" target="_blank" rel="noopener">5位 サブスタンス</a></li>
+<li><a href="https://eiga.com/movie/105195/" target="_blank" rel="noopener">6位 人はなぜラブレターを書くのか</a></li>
+<li><a href="https://eiga.com/movie/101370/" target="_blank" rel="noopener">7位 国宝</a></li>
+<li><a href="https://eiga.com/movie/104852/" target="_blank" rel="noopener">8位 名無し</a></li>
+<li><a href="https://eiga.com/movie/105261/" target="_blank" rel="noopener">9位 ディスクロージャー・デイ</a></li>
+<li><a href="https://eiga.com/movie/102846/" target="_blank" rel="noopener">10位 スパイダーマン　ブランド・ニュー・デイ</a></li></ul>
+    </section>
+
+    <section class="page" id="netflix" data-index="33" data-sec="10">
+      <p class="script">Films &amp; videos</p>
+      <h2>配信ランキング：Netflix</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7.9 Q21 7.9 42 7.7 Q99 7.5 115 8.9 Q164 10.3 181 9.7 Q238 9.1 261 8.4 Q323 7.7 339 7.4 Q389 7.2 407 8.0 Q457 8.7 471 10.4 Q514 12.1 529 11.1 Q569 10.1 579 9.9 T600 9.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://eiga.com/movie/82024/" target="_blank" rel="noopener">1位 ラ・ラ・ランド</a></li>
+<li><a href="https://eiga.com/movie/17531/" target="_blank" rel="noopener">2位 セブン</a></li>
+<li><a href="https://eiga.com/movie/85415/" target="_blank" rel="noopener">3位 映画　夜空はいつでも最高密度の青色だ</a></li>
+<li><a href="https://eiga.com/movie/92395/" target="_blank" rel="noopener">4位 るろうに剣心　最終章 The Beginning</a></li>
+<li><a href="https://eiga.com/movie/78321/" target="_blank" rel="noopener">5位 インターステラー</a></li>
+<li><a href="https://eiga.com/movie/90319/" target="_blank" rel="noopener">6位 運び屋</a></li>
+<li><a href="https://eiga.com/movie/95626/" target="_blank" rel="noopener">7位 さがす</a></li>
+<li><a href="https://eiga.com/movie/91554/" target="_blank" rel="noopener">8位 トップガン　マーヴェリック</a></li>
+<li><a href="https://eiga.com/movie/93384/" target="_blank" rel="noopener">9位 ライアー×ライアー</a></li>
+<li><a href="https://eiga.com/movie/94847/" target="_blank" rel="noopener">10位 そして、バトンは渡された</a></li></ul>
+    </section>
+
+    <section class="page" id="u-next" data-index="34" data-sec="10">
+      <p class="script">Films &amp; videos</p>
+      <h2>配信ランキング：U-NEXT</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.4 Q19 8.4 38 9.7 Q94 11.0 113 8.6 Q166 6.2 181 6.5 Q229 6.8 244 8.8 Q296 10.8 317 8.8 Q380 6.8 402 6.6 Q465 6.3 485 7.4 Q543 8.5 561 9.2 Q598 9.8 598 9.7 T600 9.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://eiga.com/movie/105427/" target="_blank" rel="noopener">1位 黒牢城</a></li>
+<li><a href="https://eiga.com/movie/81507/" target="_blank" rel="noopener">2位 シン・ゴジラ</a></li>
+<li><a href="https://eiga.com/movie/88331/" target="_blank" rel="noopener">3位 15時17分、パリ行き</a></li>
+<li><a href="https://eiga.com/movie/101590/" target="_blank" rel="noopener">4位 サブスタンス</a></li>
+<li><a href="https://eiga.com/movie/105195/" target="_blank" rel="noopener">5位 人はなぜラブレターを書くのか</a></li>
+<li><a href="https://eiga.com/movie/101370/" target="_blank" rel="noopener">6位 国宝</a></li>
+<li><a href="https://eiga.com/movie/104852/" target="_blank" rel="noopener">7位 名無し</a></li>
+<li><a href="https://eiga.com/movie/105261/" target="_blank" rel="noopener">8位 ディスクロージャー・デイ</a></li>
+<li><a href="https://eiga.com/movie/102846/" target="_blank" rel="noopener">9位 スパイダーマン　ブランド・ニュー・デイ</a></li>
+<li><a href="https://eiga.com/movie/103112/" target="_blank" rel="noopener">10位 平場の月</a></li></ul>
+    </section>
+
+    <section class="page" id="youtube" data-index="35" data-sec="20">
+      <p class="script">Films &amp; videos</p>
+      <h2>YouTube急上昇：通常動画</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.1 Q19 8.1 37 8.6 Q94 9.1 114 10.1 Q172 11.0 190 10.8 Q250 10.5 273 8.1 Q336 5.8 354 7.0 Q410 8.2 431 7.5 Q485 6.8 500 7.3 Q547 7.7 564 8.5 T600 9.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.youtube.com/watch?v=NlWyZj0gLlw" target="_blank" rel="noopener">【VCR STORY】コンテナ泥棒【GTA】#9（1,121,315回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=moFui7i-lCA" target="_blank" rel="noopener">超特急 × DISH// 「MECHA KUCHA」Music Video（845,208回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=A51Ovf0WHp8" target="_blank" rel="noopener">【Ado】アンノウン・マザーグース 歌いました（719,433回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=LixeGWwDDL4" target="_blank" rel="noopener">【マインクラフト】相手の思考を読んでだるまを落としてください【日常組】（668,740回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=PI8JXndn12c" target="_blank" rel="noopener">M!LK - クレッシェンド (from M!LK 12th Anniversary 〜M!LK NIGHT〜)（640,259回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=FPylllU3AVc" target="_blank" rel="noopener">プロスピA ファンフェスタ in 大阪 / スピリーグ 日本一決定戦 / ダルビッシュジェネレーションカップ 決勝大会 2026シーズン #7（620,126回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=mVJta09kusM" target="_blank" rel="noopener">【VCR STORY】タイミー警察  DAY8（574,579回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=f6LyCXlfLVQ" target="_blank" rel="noopener">怪人が街にいる世界 全世界S級ヒーロー大会編（553,235回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=SWEER41a5RM" target="_blank" rel="noopener">【早い者勝ち】フル装備早抜け選手権！【マイクラ】（483,233回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=U7m-NazaKuM" target="_blank" rel="noopener">みんなのランキングでワイワイするだけのはずが強制プライベート露出させられる被害者が出てしまう【みんなでティア表!】（418,568回）</a></li></ul>
+    </section>
+
+    <section class="page" id="youtube-shorts" data-index="36" data-sec="20">
+      <p class="script">Films &amp; videos</p>
+      <h2>YouTube急上昇：ショート（推定）</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.1 Q17 10.1 34 8.7 Q85 7.4 103 9.2 Q160 11.1 181 8.6 Q247 6.1 269 6.2 Q335 6.3 356 8.2 Q422 10.1 446 8.4 Q516 6.7 538 7.2 Q588 7.7 592 8.3 T600 8.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.youtube.com/watch?v=7xflJplL4No" target="_blank" rel="noopener">A FREE BRAWL PASS PLUS FOR EVERYONE!（2,568,273回）</a></li>
+<li><a href="https://www.youtube.com/watch?v=wKrWHddZpNI" target="_blank" rel="noopener">20th Century / 明日が聴こえる (Live Tour 2026ver.)（11,725回）</a></li></ul>
+    </section>
+
+    <section class="page" id="event-tokyo" data-index="37" data-sec="20">
+      <p class="script">Out &amp; about</p>
+      <h2>東京都</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7.8 Q15 7.8 31 7.3 Q80 6.9 98 8.6 Q155 10.3 176 10.3 Q235 10.4 251 10.9 Q303 11.4 321 11.3 Q375 11.1 394 9.3 Q446 7.5 463 6.8 Q511 6.1 526 8.8 Q568 11.5 578 10.6 T600 9.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.walkerplus.com/event/ar0313e607789/" target="_blank" rel="noopener">ティム・バートンのラビリンス（2026年11月25日(水)～2027年3月21日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e573635/" target="_blank" rel="noopener">東京都美術館開館 100周年記念 オルセー美術館所蔵 いまを生きる歓び（2026年11月14日(土)～2027年3月28日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e520355/" target="_blank" rel="noopener">東京ドームホテル 北海道フェア2026（2026年10月1日(木)～2027年2月28日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e623492/" target="_blank" rel="noopener">謎の多い喫茶店 日本橋（2026年11月9日(月)～2027年2月28日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e614797/" target="_blank" rel="noopener">雨穴の変な世界展。（2026年10月23日(金)～2027年1月17日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e609485/" target="_blank" rel="noopener">永遠なるガウディ 〜VR(ブイアール)で辿る、サグラダ・ファミリアの奇跡〜（2026年8月5日(水)～12月31日(木)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e623563/" target="_blank" rel="noopener">東京都指定有形文化財「百段階段」 文化財建築特別公開（2026年10月1日(木)～2027年3月30日(火)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e628604/" target="_blank" rel="noopener">第28回～30回　谷中骨董市（2027年1月10日(日)～3月7日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e600623/" target="_blank" rel="noopener">Sanrio characters Exhibition Hotel Floria Tokyo (サンリオ キャラクターズ エキシビジョン ホテルフローリア トーキョー)（2026年7月15日(水)～2027年5月31日(月)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0313e590139/" target="_blank" rel="noopener">特別展「生きものたちの性」（2026年10月31日(土)～2027年2月21日(日)）</a></li></ul>
+    </section>
+
+    <section class="page" id="event-osaka" data-index="38" data-sec="20">
+      <p class="script">Out &amp; about</p>
+      <h2>大阪府</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.6 Q18 8.6 35 7.8 Q95 7.0 118 8.3 Q187 9.6 208 8.2 Q267 6.9 282 6.3 Q336 5.8 358 7.8 Q420 9.8 438 9.6 Q497 9.3 520 9.6 Q574 9.8 583 9.4 T600 8.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://www.walkerplus.com/event/ar0727e620734/" target="_blank" rel="noopener">ガチャガチャ展 in 大阪（2026年12月3日(木)～2027年1月12日(火)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e612701/" target="_blank" rel="noopener">ENLIGHTENMENT JAPAN(エンライトメント ジャパン)（2026年10月10日(土)～2027年1月11日(祝)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e620360/" target="_blank" rel="noopener">地獄に堕ちる展（2026年11月28日(土)～12月27日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e561315/" target="_blank" rel="noopener">本ズワイ蟹・マルズワイガニ食べ比べ＆ローストビーフ食べ放題（2026年10月1日(木)～2027年3月31日(水)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e619806/" target="_blank" rel="noopener">記憶汚染展(大阪)（2026年11月14日(土)～2027年1月24日(日)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e168898/" target="_blank" rel="noopener">第12回ラーメンEXPO 2026 in 万博公園（2026年11月21日(土)～12月30日(水)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e608142/" target="_blank" rel="noopener">細田守の原点/展(大阪)（2026年10月28日(水)～2027年1月4日(月)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e610718/" target="_blank" rel="noopener">『エヴァンゲリオン』30周年記念展「ALL OF EVANGELION」(大阪)（2026年10月18日(日)～2027年1月11日(祝)）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e487246/" target="_blank" rel="noopener">長居植物園 チームラボ ボタニカルガーデン 大阪（常設）</a></li>
+<li><a href="https://www.walkerplus.com/event/ar0727e611531/" target="_blank" rel="noopener">夜の海遊館（通年）</a></li></ul>
+    </section>
+
+    <section class="page" id="spice-music" data-index="39" data-sec="20">
+      <p class="script">Out &amp; about</p>
+      <h2>SPICE 音楽</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.5 Q17 9.5 35 10.8 Q90 12.1 111 11.8 Q168 11.6 183 9.9 Q231 8.1 249 9.0 Q306 9.9 329 9.2 Q388 8.5 402 8.5 Q454 8.4 477 9.1 Q543 9.8 562 9.5 T600 9.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="http://spice.eplus.jp/articles/351573" target="_blank" rel="noopener">ちゃくら、初の全国開催2マンツアーのゲストにカライドスコープを発表</a></li>
+<li><a href="http://spice.eplus.jp/articles/351572" target="_blank" rel="noopener">ナナヲアカリ、Shin SakiuraのフルプロデュースによるEP『BECOMING』を2月にリリース【コメントあり】</a></li>
+<li><a href="http://spice.eplus.jp/articles/351582" target="_blank" rel="noopener">Quattro Cantare、櫻井有紀をゲストボーカルに迎えた新作MV「Greensleeves」を公開</a></li>
+<li><a href="http://spice.eplus.jp/articles/351403" target="_blank" rel="noopener">「100年続くことを願ってます！」新たな仲間とともに迎えた祝祭『TALTOナイト-EXTRA-』SAKANAMON、She Side Ship、リュックと添い寝ごはん、ポップしなないでが彩った愛とリスペクトの夜</a></li>
+<li><a href="http://spice.eplus.jp/articles/351577" target="_blank" rel="noopener">聖飢魔II、全編に生成AIを活用した「押忍-Os-」の活動絵巻（MV）を公開【コメントあり】</a></li>
+<li><a href="http://spice.eplus.jp/articles/351579" target="_blank" rel="noopener">宇崎竜童、和田静男とともにビルボードライブ大阪にて“D.T.B.W.Bを演る”</a></li>
+<li><a href="http://spice.eplus.jp/articles/351576" target="_blank" rel="noopener">ディセンバー・テン、クリスマスプレゼントに新曲「Bandaid」をサプライズリリース</a></li>
+<li><a href="http://spice.eplus.jp/articles/351575" target="_blank" rel="noopener">kurayamisaka、初ライブから5周年の記念イベント『道玄坂にくらやみあり』を開催【コメントあり】</a></li>
+<li><a href="http://spice.eplus.jp/articles/351544" target="_blank" rel="noopener">Czecho No Republic、山崎正太郎・砂川一黄が2027年3月のライブをもって脱退、4人で開催する最後のツアー『Last Rainbow Tour』の開催が決定</a></li>
+<li><a href="http://spice.eplus.jp/articles/351574" target="_blank" rel="noopener">大阪・泉大津で『OTODAMA’27』開催決定</a></li></ul>
+    </section>
+
+    <section class="page" id="spice-event" data-index="40" data-sec="20">
+      <p class="script">Out &amp; about</p>
+      <h2>SPICE イベント</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9.9 Q14 9.9 28 10.5 Q77 11.2 98 9.6 Q156 7.9 173 9.9 Q226 11.9 246 11.8 Q305 11.7 323 9.2 Q379 6.7 400 7.7 Q462 8.8 482 8.8 Q542 8.8 561 9.4 T600 9.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="http://spice.eplus.jp/articles/351006" target="_blank" rel="noopener">「RALPH LAUREN MIDTOWN ICE RINK」オープニングセレモニーに紀平凱成が参加【イベントレポート】</a></li>
+<li><a href="http://spice.eplus.jp/articles/351347" target="_blank" rel="noopener">美しき犯罪卿・モリアーティが歩んだ軌跡を辿る『憂国のモリアーティ展 -10th anniversary-』がスタート！ホームズとの出会いからの物語も必見</a></li>
+<li><a href="http://spice.eplus.jp/articles/351396" target="_blank" rel="noopener">長田光平、赤羽流河、角心菜が目の前で蒸着！『超宇宙刑事ギャバン インフィニティ ショー』レポート</a></li>
+<li><a href="http://spice.eplus.jp/articles/351444" target="_blank" rel="noopener">北海道・札幌で『リカちゃんのON/OFF展』12月25日（金）まで開催中、「現実を生きるリカちゃん」とのコラボレーション展示</a></li>
+<li><a href="http://spice.eplus.jp/articles/351307" target="_blank" rel="noopener">今年はホールから街なかまで開催！田島貴男(Original Love)ほか『結いのおと2027』第三弾ラインナップを発表</a></li>
+<li><a href="http://spice.eplus.jp/articles/351371" target="_blank" rel="noopener">リアル脱出ゲーム『終わらないクリスマスからの脱出』とともに楽しめる！2日間限定のキッチンカー詳細情報公開</a></li>
+<li><a href="http://spice.eplus.jp/articles/351402" target="_blank" rel="noopener">特別展『生きものたちの性』にて2カ月連続「SAY！HAPPY HOLIDAYS！」キャンペーンを開催　“セミクジラ”ぬいぐるみなど新グッズ情報も解禁</a></li>
+<li><a href="http://spice.eplus.jp/articles/351380" target="_blank" rel="noopener">『ウマ娘』オグリキャップとライバル達の激闘が迫力の原画と共に甦る！『ウマ娘 シンデレラグレイ』原画展レポート</a></li>
+<li><a href="http://spice.eplus.jp/articles/351373" target="_blank" rel="noopener">乃木坂46・賀喜遥香の初個展『Heartrium』よりキービジュアル第2弾＆オリジナルグッズラインナップを解禁</a></li>
+<li><a href="http://spice.eplus.jp/articles/351282" target="_blank" rel="noopener">神戸・東京・仙台での『紙博』2027年上半期開催が決定　10周年のアニバーサリーイヤーに3カ月連続で毎月実施</a></li></ul>
+    </section>
+
+    <section class="page" id="spice-sports" data-index="41" data-sec="20">
+      <p class="script">Out &amp; about</p>
+      <h2>SPICE スポーツ</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8.9 Q21 8.9 43 9.1 Q108 9.4 130 9.1 Q190 8.8 205 9.4 Q249 10.1 264 8.5 Q312 7.0 330 8.1 Q385 9.1 402 9.0 Q460 8.9 483 8.5 Q543 8.1 557 9.1 Q589 10.0 593 9.6 T600 9.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="http://spice.eplus.jp/articles/351521" target="_blank" rel="noopener">宇野昌磨プロデュース『Colantotte Presents 宇野昌磨アイスショー 「Ice Brave -A TURNING SEASON- Special Edition」』 3/27＆28に新横浜で特別公演</a></li>
+<li><a href="http://spice.eplus.jp/articles/351540" target="_blank" rel="noopener">2代目タイガーマスクが“伝説のオールスター戦”『還暦プロレス～俺たちの時代～ありがとう。at the 後楽園ホール』参戦！</a></li>
+<li><a href="http://spice.eplus.jp/articles/351440" target="_blank" rel="noopener">メインはルイス・グスタボ vs 朝倉未来のライト級タイトル戦！ 大晦日開催『株式会社トップ presents　超RIZIN.6 師走の尾張名古屋下剋上祭り』試合順決定</a></li>
+<li><a href="http://spice.eplus.jp/articles/351536" target="_blank" rel="noopener">「まだリングに上がっていたい自分がいる」1月10日堀田祐美子60歳の誕生日に開催『暴走女王 堀田祐美子 還暦祭』直前インタビュー</a></li>
+<li><a href="http://spice.eplus.jp/articles/351514" target="_blank" rel="noopener">【井上尚弥インタビュー】5階級制覇へ。再び“挑戦者”としてWBC世界フェザー級王者キャリントンに挑む現在地</a></li>
+<li><a href="http://spice.eplus.jp/articles/351344" target="_blank" rel="noopener">『第106回全国高等学校ラグビーフットボール大会』は12/27開幕！ 51チームが頂点を目指して花園で激突</a></li>
+<li><a href="http://spice.eplus.jp/articles/350954" target="_blank" rel="noopener">沖縄に初上陸で中井亜美ゲスト出演も決定の『プリンスアイスワールド2026-2027 THE REVUE ON ICE 沖縄公演』は来年1/16～17開催！　荒川静香・坂本花織・高橋大輔・中田璃士・青木祐奈ら豪華メンバー競演</a></li>
+<li><a href="http://spice.eplus.jp/articles/351473" target="_blank" rel="noopener">町田樹が織田信成をゲストに語るフィギュアスケートの世界！ 『町田樹が導く スペシャルトークショー ～出演者が語る、アイスショーの魅力～』1/11開催</a></li>
+<li><a href="http://spice.eplus.jp/articles/351311" target="_blank" rel="noopener">関西最大のカスタムカー祭典『第30回 大阪オートメッセ2027』2/12～14開催</a></li>
+<li><a href="http://spice.eplus.jp/articles/351434" target="_blank" rel="noopener">チケット1/4まで独占先行販売受付中！　井上尚弥の挑戦が再び始まる『THE NEXT LEVEL』3/9東京ドームでフェザー級無敗王者キャリントンに挑戦</a></li></ul>
+    </section>
+
+    <section class="page" id="tokio-hot-100" data-index="42" data-sec="10">
+      <p class="script">Out &amp; about</p>
+      <h2>J-WAVE TOKIO HOT 100</h2>
+      <svg class="hand-line" viewBox="0 0 600 18" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10.2 Q18 10.2 35 10.7 Q88 11.2 105 8.9 Q160 6.7 180 7.1 Q241 7.6 261 7.3 Q320 6.9 339 8.7 Q391 10.5 406 9.8 Q456 9.1 476 10.0 Q530 10.8 544 10.3 Q579 9.7 586 9.4 T600 9.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <ul><li><a href="https://open.spotify.com/search/INTENTIONS%20%E5%AE%87%E5%A4%9A%E7%94%B0%20%20%E3%83%92%E3%82%AB%E3%83%AB" target="_blank" rel="noopener">1位 INTENTIONS / 宇多田  ヒカル</a></li>
+<li><a href="https://open.spotify.com/search/SOMETHING%20NEW%20THE%20PO" target="_blank" rel="noopener">2位 SOMETHING NEW / THE PO</a></li>
+<li><a href="https://open.spotify.com/search/%E9%A2%A8%20%E5%90%89%E4%BA%95%20%20%E5%92%8C%E5%93%89" target="_blank" rel="noopener">3位 風 / 吉井  和哉</a></li>
+<li><a href="https://open.spotify.com/search/TEENAGE%20DEVOTION%20HANA%20HOPE%20%C3%97%20ROL3ERT" target="_blank" rel="noopener">4位 TEENAGE DEVOTION / HANA HOPE × ROL3ERT</a></li>
+<li><a href="https://open.spotify.com/search/YOU%27RE%20UNDER%20ARREST%20ILLIT" target="_blank" rel="noopener">5位 YOU&#x27;RE UNDER ARREST / ILLIT</a></li>
+<li><a href="https://open.spotify.com/search/%E8%B8%8F%E8%B7%A1%20%E3%82%B9%E3%83%BC%E3%83%91%E3%83%BC%E7%99%BB%E5%B1%B1%E9%83%A8" target="_blank" rel="noopener">6位 踏跡 / スーパー登山部</a></li>
+<li><a href="https://open.spotify.com/search/DANCE%20ON%20CHRISTMAS%20BE%3AFIRST" target="_blank" rel="noopener">7位 DANCE ON CHRISTMAS / BE:FIRST</a></li>
+<li><a href="https://open.spotify.com/search/DEPENDS%20XG" target="_blank" rel="noopener">8位 DEPENDS / XG</a></li>
+<li><a href="https://open.spotify.com/search/TAKE%20ME%20HOME%20%284%20CHRISTMAS%29%20OLIVIA%20RODRIGO" target="_blank" rel="noopener">9位 TAKE ME HOME (4 CHRISTMAS) / OLIVIA RODRIGO</a></li>
+<li><a href="https://open.spotify.com/search/FEELIN%20YOU%20COSMO%27S%20MIDNIGHT%20%C3%97%20SOFIA%20D%27ANGELO" target="_blank" rel="noopener">10位 FEELIN YOU / COSMO&#x27;S MIDNIGHT × SOFIA D&#x27;ANGELO</a></li></ul>
+    </section>
+</main>
+<button class="side" id="prev" title="前へ（←）"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5c10.6-.4 19.4 8.3 19.2 19.3-.2 10.4-8.6 19.4-19.6 19.1C13.4 42.6 4.6 34.2 4.8 23.6 5 13.4 13 4.9 24.6 4.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M20.5 15.5c3.2 2.9 6.1 5.6 8.6 8.6-2.6 2.9-5.4 5.7-8.4 8.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="side" id="next" title="次へ（→）"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5c10.6-.4 19.4 8.3 19.2 19.3-.2 10.4-8.6 19.4-19.6 19.1C13.4 42.6 4.6 34.2 4.8 23.6 5 13.4 13 4.9 24.6 4.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M20.5 15.5c3.2 2.9 6.1 5.6 8.6 8.6-2.6 2.9-5.4 5.7-8.4 8.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<footer><b>NEWS</b>2026.12.26 21:16<span id="cat" hidden></span></footer>
+<nav class="toc" id="toc">
+<button class="tbtn close" id="tocClose">close ✕</button>
+<h3><span class="script">Today&#x27;s news</span>一般ニュース</h3><ul>
+<li><a href="#shinkansen" data-go="0">東海道新幹線 運行状況</a></li>
+<li><a href="#weather" data-go="1">今日・明日の天気</a></li>
+<li><a href="#nhk" data-go="2">NHKニュース</a></li>
+<li><a href="#yahoo" data-go="3">Yahoo!ニューストピックス</a></li>
+<li><a href="#nikkei" data-go="4">日経新聞（速報）</a></li>
+<li><a href="#cnn-co-jp" data-go="5">CNN.co.jp（海外）</a></li>
+<li><a href="#ai-watch" data-go="6">AI Watch</a></li>
+<li><a href="#itmedia-ai" data-go="7">ITmedia AI+</a></li>
+<li><a href="#gizmodo" data-go="8">ギズモード・ジャパン</a></li>
+<li><a href="#gigazine" data-go="9">GIGAZINE</a></li>
+<li><a href="#hatena-it" data-go="10">はてブ テクノロジー</a></li>
+<li><a href="#hacker-news" data-go="11">Hacker News（海外）</a></li>
+<li><a href="#npb-central" data-go="12">プロ野球順位表：セ・リーグ</a></li>
+<li><a href="#npb-pacific" data-go="13">プロ野球順位表：パ・リーグ</a></li>
+<li><a href="#j1" data-go="14">J1順位表</a></li>
+<li><a href="#mleague" data-go="15">Mリーグ順位表</a></li>
+<li><a href="#sports" data-go="16">Yahoo!スポーツ</a></li>
+</ul>
+<h3><span class="script">Games</span>ゲームニュース</h3><ul>
+<li><a href="#igda" data-go="17">IGDA日本</a></li>
+<li><a href="#gamebiz" data-go="18">gamebiz（業界）</a></li>
+<li><a href="#game-developer" data-go="19">Game Developer（海外の業界・開発）</a></li>
+<li><a href="#kotaku" data-go="20">Kotaku（海外）</a></li>
+<li><a href="#4gamer" data-go="21">4Gamer（一般）</a></li>
+<li><a href="#automaton" data-go="22">AUTOMATON（インディー中心）</a></li>
+<li><a href="#80lv" data-go="23">80.lv（3Dアート）</a></li>
+<li><a href="#gamemakers" data-go="24">GameMakers</a></li>
+<li><a href="#gamemakers-events" data-go="25">GameMakers イベントカレンダー（カンファレンス・展示会）</a></li>
+<li><a href="#steam-sale" data-go="26">Steamセール</a></li>
+<li><a href="#steam-new" data-go="27">Steam新作</a></li>
+<li><a href="#hachima" data-go="28">はちま起稿</a></li>
+<li><a href="#jin115" data-go="29">オレ的ゲーム速報＠刃</a></li>
+</ul>
+<h3><span class="script">Films &amp; videos</span>映画・YouTube</h3><ul>
+<li><a href="#movie-new" data-go="30">映画：今週公開</a></li>
+<li><a href="#movie-ranking" data-go="31">映画：アクセスランキング</a></li>
+<li><a href="#amazon-prime-video" data-go="32">配信ランキング：Amazon Prime Video</a></li>
+<li><a href="#netflix" data-go="33">配信ランキング：Netflix</a></li>
+<li><a href="#u-next" data-go="34">配信ランキング：U-NEXT</a></li>
+<li><a href="#youtube" data-go="35">YouTube急上昇：通常動画</a></li>
+<li><a href="#youtube-shorts" data-go="36">YouTube急上昇：ショート（推定）</a></li>
+</ul>
+<h3><span class="script">Out &amp; about</span>イベント（東京・大阪）</h3><ul>
+<li><a href="#event-tokyo" data-go="37">東京都</a></li>
+<li><a href="#event-osaka" data-go="38">大阪府</a></li>
+<li><a href="#spice-music" data-go="39">SPICE 音楽</a></li>
+<li><a href="#spice-event" data-go="40">SPICE イベント</a></li>
+<li><a href="#spice-sports" data-go="41">SPICE スポーツ</a></li>
+<li><a href="#tokio-hot-100" data-go="42">J-WAVE TOKIO HOT 100</a></li>
+</ul>
+</nav>
+<script type="application/json" id="pageData">[{"slug": "shinkansen", "category": "一般ニュース", "label": "東海道新幹線 運行状況", "sec": 10, "empty": false}, {"slug": "weather", "category": "一般ニュース", "label": "今日・明日の天気", "sec": 10, "empty": false}, {"slug": "nhk", "category": "一般ニュース", "label": "NHKニュース", "sec": 20, "empty": false}, {"slug": "yahoo", "category": "一般ニュース", "label": "Yahoo!ニューストピックス", "sec": 20, "empty": false}, {"slug": "nikkei", "category": "一般ニュース", "label": "日経新聞（速報）", "sec": 20, "empty": false}, {"slug": "cnn-co-jp", "category": "一般ニュース", "label": "CNN.co.jp（海外）", "sec": 20, "empty": false}, {"slug": "ai-watch", "category": "一般ニュース", "label": "AI Watch", "sec": 20, "empty": false}, {"slug": "itmedia-ai", "category": "一般ニュース", "label": "ITmedia AI+", "sec": 20, "empty": false}, {"slug": "gizmodo", "category": "一般ニュース", "label": "ギズモード・ジャパン", "sec": 20, "empty": false}, {"slug": "gigazine", "category": "一般ニュース", "label": "GIGAZINE", "sec": 20, "empty": false}, {"slug": "hatena-it", "category": "一般ニュース", "label": "はてブ テクノロジー", "sec": 20, "empty": false}, {"slug": "hacker-news", "category": "一般ニュース", "label": "Hacker News（海外）", "sec": 20, "empty": false}, {"slug": "npb-central", "category": "一般ニュース", "label": "プロ野球順位表：セ・リーグ", "sec": 10, "empty": false}, {"slug": "npb-pacific", "category": "一般ニュース", "label": "プロ野球順位表：パ・リーグ", "sec": 10, "empty": false}, {"slug": "j1", "category": "一般ニュース", "label": "J1順位表", "sec": 10, "empty": false}, {"slug": "mleague", "category": "一般ニュース", "label": "Mリーグ順位表", "sec": 10, "empty": false}, {"slug": "sports", "category": "一般ニュース", "label": "Yahoo!スポーツ", "sec": 20, "empty": false}, {"slug": "igda", "category": "ゲームニュース", "label": "IGDA日本", "sec": 20, "empty": false}, {"slug": "gamebiz", "category": "ゲームニュース", "label": "gamebiz（業界）", "sec": 20, "empty": false}, {"slug": "game-developer", "category": "ゲームニュース", "label": "Game Developer（海外の業界・開発）", "sec": 20, "empty": false}, {"slug": "kotaku", "category": "ゲームニュース", "label": "Kotaku（海外）", "sec": 20, "empty": false}, {"slug": "4gamer", "category": "ゲームニュース", "label": "4Gamer（一般）", "sec": 20, "empty": false}, {"slug": "automaton", "category": "ゲームニュース", "label": "AUTOMATON（インディー中心）", "sec": 20, "empty": false}, {"slug": "80lv", "category": "ゲームニュース", "label": "80.lv（3Dアート）", "sec": 20, "empty": false}, {"slug": "gamemakers", "category": "ゲームニュース", "label": "GameMakers", "sec": 20, "empty": false}, {"slug": "gamemakers-events", "category": "ゲームニュース", "label": "GameMakers イベントカレンダー（カンファレンス・展示会）", "sec": 20, "empty": false}, {"slug": "steam-sale", "category": "ゲームニュース", "label": "Steamセール", "sec": 10, "empty": false}, {"slug": "steam-new", "category": "ゲームニュース", "label": "Steam新作", "sec": 10, "empty": false}, {"slug": "hachima", "category": "ゲームニュース", "label": "はちま起稿", "sec": 20, "empty": false}, {"slug": "jin115", "category": "ゲームニュース", "label": "オレ的ゲーム速報＠刃", "sec": 20, "empty": false}, {"slug": "movie-new", "category": "映画・YouTube", "label": "映画：今週公開", "sec": 20, "empty": false}, {"slug": "movie-ranking", "category": "映画・YouTube", "label": "映画：アクセスランキング", "sec": 10, "empty": false}, {"slug": "amazon-prime-video", "category": "映画・YouTube", "label": "配信ランキング：Amazon Prime Video", "sec": 10, "empty": false}, {"slug": "netflix", "category": "映画・YouTube", "label": "配信ランキング：Netflix", "sec": 10, "empty": false}, {"slug": "u-next", "category": "映画・YouTube", "label": "配信ランキング：U-NEXT", "sec": 10, "empty": false}, {"slug": "youtube", "category": "映画・YouTube", "label": "YouTube急上昇：通常動画", "sec": 20, "empty": false}, {"slug": "youtube-shorts", "category": "映画・YouTube", "label": "YouTube急上昇：ショート（推定）", "sec": 20, "empty": false}, {"slug": "event-tokyo", "category": "イベント（東京・大阪）", "label": "東京都", "sec": 20, "empty": false}, {"slug": "event-osaka", "category": "イベント（東京・大阪）", "label": "大阪府", "sec": 20, "empty": false}, {"slug": "spice-music", "category": "イベント（東京・大阪）", "label": "SPICE 音楽", "sec": 20, "empty": false}, {"slug": "spice-event", "category": "イベント（東京・大阪）", "label": "SPICE イベント", "sec": 20, "empty": false}, {"slug": "spice-sports", "category": "イベント（東京・大阪）", "label": "SPICE スポーツ", "sec": 20, "empty": false}, {"slug": "tokio-hot-100", "category": "イベント（東京・大阪）", "label": "J-WAVE TOKIO HOT 100", "sec": 10, "empty": false}]</script>
+<script>
+  const pages = JSON.parse(document.getElementById("pageData").textContent);
+  const els = document.querySelectorAll(".page");
+  const main = document.getElementById("main");
+  const toc = document.getElementById("toc");
+  const autoBtn = document.getElementById("auto");
+  const bar = document.getElementById("bar");
+  const RELOAD_MS = 5 * 60 * 1000;   // ページは1時間おきに作り直すので、自動送りのあいだは5分おきに読み直す
+  let cur = 0, autoTimer = null, reloadTimer = null, barTimer = null, shownAt = 0;
+
+  function indexOfSlug(slug) {
+    const i = pages.findIndex(p => p.slug === slug);
+    return i < 0 ? null : i;
+  }
+  function show(i) {
+    const n = pages.length;
+    cur = ((i % n) + n) % n;
+    els.forEach((e, k) => e.classList.toggle("active", k === cur));
+    document.getElementById("cat").textContent = pages[cur].category;
+    document.getElementById("count").textContent = pages[cur].category + "　" + (cur + 1) + " / " + n;
+    document.title = pages[cur].label + " - ニュースポータル";
+    history.replaceState(null, "", "#" + pages[cur].slug);
+    toc.querySelectorAll("a").forEach(a => a.classList.toggle("current", +a.dataset.go === cur));
+    main.scrollTop = 0;
+    if (autoTimer !== null) scheduleAuto();
+  }
+  function step(d) {   // 空のページは飛ばす（全部空なら1つ進むだけ）
+    for (let k = 1; k <= pages.length; k++) {
+      const j = cur + d * k;
+      if (!pages[((j % pages.length) + pages.length) % pages.length].empty) return show(j);
+    }
+    show(cur + d);
+  }
+  function scheduleAuto() {
+    clearTimeout(autoTimer);
+    const ms = pages[cur].sec * 1000;
+    shownAt = Date.now();
+    autoTimer = setTimeout(() => step(1), ms);
+    clearInterval(barTimer);
+    barTimer = setInterval(() => { bar.style.width = Math.min(100, (Date.now() - shownAt) / ms * 100) + "%"; }, 200);
+  }
+  function startAuto() {
+    autoBtn.classList.add("on"); autoBtn.textContent = "❚❚ auto";
+    scheduleAuto();
+    clearInterval(reloadTimer);
+    reloadTimer = setInterval(() => location.reload(), RELOAD_MS);
+    try { sessionStorage.setItem("autoMode", "1"); } catch (e) {}
+  }
+  function stopAuto() {
+    autoBtn.classList.remove("on"); autoBtn.textContent = "▷ auto";
+    clearTimeout(autoTimer); autoTimer = null;
+    clearInterval(reloadTimer); clearInterval(barTimer); bar.style.width = "0";
+    try { sessionStorage.removeItem("autoMode"); } catch (e) {}
+  }
+
+  document.getElementById("prev").addEventListener("click", () => step(-1));
+  document.getElementById("next").addEventListener("click", () => step(1));
+  autoBtn.addEventListener("click", () => autoTimer === null ? startAuto() : stopAuto());
+  document.getElementById("tocBtn").addEventListener("click", () => toc.classList.add("open"));
+  document.getElementById("tocClose").addEventListener("click", () => toc.classList.remove("open"));
+  toc.addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-go]");
+    if (!a) return;
+    e.preventDefault(); toc.classList.remove("open"); show(+a.dataset.go);
+  });
+  // 画面の左右をタップ（リンクの上は除く）
+  main.addEventListener("click", (e) => {
+    if (e.target.closest("a")) return;
+    const x = e.clientX / window.innerWidth;
+    if (x < 1 / 3) step(-1); else if (x > 2 / 3) step(1);
+  });
+  // スワイプ
+  let tx = null, ty = null;
+  main.addEventListener("touchstart", (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  main.addEventListener("touchend", (e) => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+    tx = ty = null;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") step(1);
+    else if (e.key === "ArrowLeft") step(-1);
+    else if (e.key === " ") { e.preventDefault(); autoTimer === null ? startAuto() : stopAuto(); }
+    else if (e.key === "Escape") toc.classList.remove("open");
+  });
+  window.addEventListener("hashchange", () => {
+    const i = indexOfSlug(location.hash.slice(1));
+    if (i !== null && i !== cur) show(i);
+  });
+
+  const first = indexOfSlug(location.hash.slice(1));
+  if (first !== null) show(first); else { cur = -1; step(1); }
+  try { if (sessionStorage.getItem("autoMode") === "1") startAuto(); } catch (e) {}
+</script>
+</body>
+</html>
